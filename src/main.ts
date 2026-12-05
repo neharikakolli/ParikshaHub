@@ -1,0 +1,1039 @@
+import express from 'express';
+import pg from 'pg';
+import { Queue, Worker } from 'bullmq';
+import Redis from 'ioredis';
+import {
+  S3Client,
+  CreateBucketCommand,
+  PutObjectCommand,
+  GetObjectCommand
+} from '@aws-sdk/client-s3';
+import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
+import { allocate, score, normalize } from './core.js';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  hashPassword,
+  verifyPassword,
+  generateToken,
+  authenticate
+} from './auth.js';
+
+const role = process.env.ROLE || 'application';
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL
+});
+
+const q = (s: string, p: any[] = []) =>
+  pool.query(s, p);
+
+const redis = new Redis(
+  process.env.REDIS_URL || 'redis://localhost:6379',
+  { maxRetriesPerRequest: null }
+);
+
+const cards = new Queue('cards', {
+  connection: redis
+});
+
+const scores = new Queue('scores', {
+  connection: redis
+});
+
+const s3 = new S3Client({
+  region: 'us-east-1',
+  endpoint: process.env.S3_ENDPOINT,
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: 'demoaccess',
+    secretAccessKey: 'demopassword'
+  }
+});
+
+const bucket = 'exam';
+
+const hash = (s: string) =>
+  createHash('sha256').update(s).digest('hex');
+
+// OBJECT STORAGE
+
+async function put(key: string, body: any) {
+  try {
+    await s3.send(
+      new CreateBucketCommand({
+        Bucket: bucket
+      })
+    );
+  } catch {}
+
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: body
+    })
+  );
+}
+
+// EXPRESS APPLICATION
+
+const app = express();
+
+app.use(express.json({
+  limit: '20mb'
+}));
+
+// AUTHENTICATION AND AUTHORIZATION
+
+app.use((req, res, next) => {
+
+  res.setHeader(
+    'Access-Control-Allow-Origin',
+    '*'
+  );
+
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'content-type,authorization'
+  );
+
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+
+  if (req.path === '/health') {
+    return next();
+  }
+
+  if (
+    role === 'application' &&
+    req.method === 'POST' &&
+    ['/auth/login', '/auth/register'].includes(req.path)
+  ) {
+    return next();
+  }
+
+  const internalToken = process.env.DEMO_TOKEN;
+
+  const validInternalToken =
+    internalToken &&
+    req.headers.authorization ===
+      `Bearer ${internalToken}`;
+
+  if (
+    validInternalToken &&
+    role === 'application' &&
+    req.path === '/payment/callback' &&
+    req.method === 'POST'
+  ) {
+    return next();
+  }
+
+  if (
+    validInternalToken &&
+    process.env.ALLOW_DEMO_TOKEN === 'true'
+  ) {
+    return next();
+  }
+
+  if (req.path === '/payment/callback') {
+    return res.sendStatus(403);
+  }
+
+  return authenticate(req, res, () => {
+
+    const user = (req as any).user;
+    const path = req.path;
+
+    if (user.role === 'admin') {
+      return next();
+    }
+
+    if (user.role === 'evaluator') {
+      if (
+        role === 'scoring' &&
+        (
+          path.startsWith('/upload/') ||
+          path === '/keys' ||
+          path.startsWith('/marks/')
+        )
+      ) {
+        return next();
+      }
+    }
+
+    if (user.role === 'candidate') {
+
+      if (
+        role === 'scoring' &&
+        path.startsWith('/me/results/') &&
+        req.method === 'GET'
+      ) {
+        return next();
+      }
+
+      if (
+        role === 'allocation' &&
+        path === '/me/admit-card' &&
+        req.method === 'GET'
+      ) {
+        return next();
+      }
+
+      if (
+        role === 'application' &&
+        path === '/candidates' &&
+        req.method === 'POST'
+      ) {
+        req.body.id = user.id;
+        return next();
+      }
+
+      if (
+        role === 'simulator' &&
+        path === '/payment' &&
+        req.method === 'POST'
+      ) {
+        req.body.id = user.id;
+        req.body.gateway = user.id;
+        return next();
+      }
+    }
+
+    return res.status(403).json({
+      error: 'Access denied'
+    });
+  });
+});
+
+// HEALTH CHECK
+
+app.get('/health', (_, res) => {
+  res.json({ role });
+});
+
+// COMMON ROUTE HANDLER
+
+const route = (
+  method: 'get' | 'post',
+  path: string,
+  fn: any
+) => {
+  app[method](path, async (req, res) => {
+    try {
+      res.json(await fn(req));
+    } catch (e: any) {
+      res.status(400).json({
+        error: e.message
+      });
+    }
+  });
+};
+
+// APPLICATION SERVICE
+
+if (role === 'application') {
+
+  app.post('/auth/register', async (req, res) => {
+    try {
+
+      const { email, password } = req.body;
+
+      if (
+        typeof email !== 'string' ||
+        !email.includes('@') ||
+        typeof password !== 'string' ||
+        password.length < 8 ||
+        Buffer.byteLength(password, 'utf8') > 72
+      ) {
+        return res.status(400).json({
+          error: 'Enter a valid email and password'
+        });
+      }
+
+      const id = randomUUID();
+
+      const passwordHash =
+        await hashPassword(password);
+
+      const result = await q(`
+        INSERT INTO application.users
+        (id, email, password_hash, role)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (email) DO NOTHING
+      `, [
+        id,
+        email.trim().toLowerCase(),
+        passwordHash,
+        'candidate'
+      ]);
+
+      if (!result.rowCount) {
+        return res.status(409).json({
+          error: 'Email already registered'
+        });
+      }
+
+      res.status(201).json({
+        message: 'Registration successful'
+      });
+
+    } catch {
+      res.status(500).json({
+        error: 'Registration failed'
+      });
+    }
+  });
+
+  // LOGIN
+
+  app.post('/auth/login', async (req, res) => {
+    try {
+
+      const { email, password } = req.body;
+
+      if (
+        typeof email !== 'string' ||
+        typeof password !== 'string'
+      ) {
+        return res.status(400).json({
+          error: 'Email and password are required'
+        });
+      }
+
+      const result = await q(
+        'SELECT * FROM application.users WHERE email=$1',
+        [email.trim().toLowerCase()]
+      );
+
+      const user = result.rows[0];
+
+      if (
+        !user ||
+        !(await verifyPassword(
+          password,
+          user.password_hash
+        ))
+      ) {
+        return res.status(401).json({
+          error: 'Invalid email or password'
+        });
+      }
+
+      const profile = {
+        id: user.id,
+        email: user.email,
+        role: user.role
+      };
+
+      const token = generateToken(profile);
+
+      res.json({
+        token,
+        user: profile
+      });
+
+    } catch {
+      res.status(500).json({
+        error: 'Login failed'
+      });
+    }
+  });
+
+  // APPLICATION SUBMISSION
+
+  route('post', '/candidates', async (r: any) => {
+
+    await q(`
+      INSERT INTO application.candidates
+      VALUES ($1, $2)
+      ON CONFLICT DO NOTHING
+    `, [r.body.id, r.body]);
+
+    return { ok: true };
+  });
+
+  // PAYMENT CALLBACK
+
+  route('post', '/payment/callback', async (r: any) => {
+
+    if (r.body.status !== 'success') {
+      return { pending: true };
+    }
+
+    await q(`
+      INSERT INTO application.payments
+      VALUES ($1, $2)
+      ON CONFLICT DO NOTHING
+    `, [
+      r.body.id,
+      r.body.gateway
+    ]);
+
+    const result = await q(
+      'SELECT id FROM application.payments WHERE id=$1',
+      [r.body.id]
+    );
+
+    return {
+      paid: !!result.rowCount
+    };
+  });
+
+  route('get', '/payments', async () => {
+    return (
+      await q('SELECT * FROM application.payments')
+    ).rows;
+  });
+}
+
+// ALLOCATION SERVICE
+
+if (role === 'allocation') {
+
+  // DOWNLOAD ADMIT CARD
+
+  app.get('/me/admit-card', async (req, res) => {
+
+    try {
+
+      const user = (req as any).user;
+
+      if (!user || user.role !== 'candidate') {
+        return res.status(403).json({
+          error: 'Access denied'
+        });
+      }
+
+      const result = await q(
+        'SELECT object_key FROM allocation.cards WHERE id=$1',
+        [user.id]
+      );
+
+      if (!result.rowCount) {
+        return res.status(404).json({
+          error: 'Admit card is not available yet'
+        });
+      }
+
+      const object = await s3.send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: result.rows[0].object_key
+        })
+      );
+
+      if (!object.Body) {
+        return res.status(404).json({
+          error: 'Admit card file not found'
+        });
+      }
+
+      const bytes =
+        await object.Body.transformToByteArray();
+
+      res.setHeader(
+        'Content-Type',
+        'application/pdf'
+      );
+
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="ParikshaHub-AdmitCard.pdf"'
+      );
+
+      res.send(Buffer.from(bytes));
+
+    } catch (error) {
+
+      console.error(error);
+
+      res.status(500).json({
+        error: 'Unable to download admit card'
+      });
+    }
+  });
+
+  // EXAM CENTRE ALLOCATION
+
+  route('post', '/allocate', async (r: any) => {
+
+    const result = allocate(
+      r.body.candidates,
+      r.body.centres
+    );
+
+    const c = await pool.connect();
+
+    try {
+
+      await c.query('BEGIN');
+
+      await c.query(
+        'LOCK TABLE allocation.seats IN EXCLUSIVE MODE'
+      );
+
+      await c.query(
+        'DELETE FROM allocation.seats'
+      );
+
+      for (const x of result) {
+
+        if (!x.centre) continue;
+
+        await c.query(`
+          INSERT INTO allocation.seats
+          VALUES ($1, $2)
+        `, [x.id, x.centre]);
+
+        await c.query(`
+          INSERT INTO allocation.outbox(id, payload)
+          VALUES ($1, $2)
+          ON CONFLICT DO NOTHING
+        `, [
+          hash(JSON.stringify(x)),
+          x
+        ]);
+      }
+
+      await c.query('COMMIT');
+
+    } catch (e) {
+
+      await c.query('ROLLBACK');
+      throw e;
+
+    } finally {
+
+      c.release();
+    }
+
+    return result;
+  });
+
+  // VIEW ADMIT CARD STATUS
+
+  route('get', '/cards', async () => {
+    return (
+      await q(
+        'SELECT * FROM allocation.cards ORDER BY id'
+      )
+    ).rows;
+  });
+}
+
+// SCORING SERVICE
+
+if (role === 'scoring') {
+
+  // UPLOAD ANSWER SHEET PART
+
+  route('post', '/upload/part', async (r: any) => {
+
+    const { id, part, data } = r.body;
+
+    if (
+      !id ||
+      !Number.isInteger(part) ||
+      part < 0 ||
+      !Array.isArray(data)
+    ) {
+      throw Error('Invalid upload part');
+    }
+
+    await q(`
+      INSERT INTO scoring.uploads
+      VALUES ($1, $2, $3)
+      ON CONFLICT DO NOTHING
+    `, [
+      id,
+      part,
+      JSON.stringify(data)
+    ]);
+
+    const existing = await q(`
+      SELECT id FROM scoring.uploads
+      WHERE id=$1 AND part=$2 AND data=$3::jsonb
+    `, [
+      id,
+      part,
+      JSON.stringify(data)
+    ]);
+
+    if (!existing.rowCount) {
+      throw Error('Conflicting duplicate part');
+    }
+
+    return { ok: true };
+  });
+
+  // COMPLETE ANSWER SHEET UPLOAD
+
+  route('post', '/upload/finish', async (r: any) => {
+
+    const { id, parts, shift } = r.body;
+
+    const rows = (
+      await q(`
+        SELECT * FROM scoring.uploads
+        WHERE id=$1 ORDER BY part
+      `, [id])
+    ).rows;
+
+    if (
+      rows.length !== parts ||
+      rows.some((x, i) => x.part !== i)
+    ) {
+      throw Error('missing parts');
+    }
+
+    const answers = rows.flatMap(x => x.data);
+
+    const key = `sheets/${hash(id)}.json`;
+
+    await put(
+      key,
+      JSON.stringify(answers)
+    );
+
+    await q(`
+      INSERT INTO scoring.sheets
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT DO NOTHING
+    `, [
+      id,
+      shift,
+      key,
+      JSON.stringify(answers)
+    ]);
+
+    return { ok: true };
+  });
+
+  // CREATE ANSWER KEY AND QUEUE SCORING
+
+  route('post', '/keys', async (r: any) => {
+
+    const { version, key } = r.body;
+
+    const c = await pool.connect();
+
+    try {
+
+      await c.query('BEGIN');
+
+      await c.query(`
+        INSERT INTO scoring.keys
+        VALUES ($1, $2)
+        ON CONFLICT DO NOTHING
+      `, [
+        version,
+        JSON.stringify(key)
+      ]);
+
+      const sheets = (
+        await c.query(
+          'SELECT id FROM scoring.sheets'
+        )
+      ).rows;
+
+      for (const s of sheets) {
+
+        await c.query(`
+          INSERT INTO scoring.outbox(id, payload)
+          VALUES ($1, $2)
+          ON CONFLICT DO NOTHING
+        `, [
+          hash(version + s.id),
+          {
+            version,
+            id: s.id
+          }
+        ]);
+      }
+
+      await c.query('COMMIT');
+
+      return {
+        queued: sheets.length
+      };
+
+    } catch (e) {
+
+      await c.query('ROLLBACK');
+      throw e;
+
+    } finally {
+
+      c.release();
+    }
+  });
+
+  // VIEW DRAFT MARKS
+
+  route('get', '/marks/:version', async (r: any) => {
+
+    const rows = (
+      await q(
+        'SELECT * FROM scoring.marks WHERE version=$1',
+        [r.params.version]
+      )
+    ).rows.map(x => ({
+      ...x,
+      raw: Number(x.raw)
+    }));
+
+    return normalize(rows);
+  });
+
+  // PUBLISH RESULTS - ADMIN ONLY
+
+  route('post', '/publish', async (req: any) => {
+
+    const { version } = req.body;
+
+    if (req.user?.role !== 'admin') {
+      throw Error(
+        'Only administrators can publish results'
+      );
+    }
+
+    if (
+      typeof version !== 'string' ||
+      !version.trim()
+    ) {
+      throw Error('Answer key version is required');
+    }
+
+    const client = await pool.connect();
+
+    try {
+
+      await client.query(
+        'BEGIN ISOLATION LEVEL REPEATABLE READ'
+      );
+
+      const rows = (
+        await client.query(`
+          SELECT * FROM scoring.marks
+          WHERE version=$1
+        `, [version])
+      ).rows.map(x => ({
+        ...x,
+        raw: Number(x.raw)
+      }));
+
+      const missing = await client.query(`
+        SELECT s.id
+        FROM scoring.sheets s
+        LEFT JOIN scoring.marks m
+        ON s.id = m.id AND m.version = $1
+        WHERE m.id IS NULL
+      `, [version]);
+
+      if (!rows.length || missing.rowCount) {
+        throw Error('Scoring is not complete');
+      }
+
+      const results = normalize(rows);
+
+      const saved = await client.query(`
+        INSERT INTO scoring.publications(version, data)
+        VALUES ($1, $2)
+        ON CONFLICT DO NOTHING
+      `, [
+        version,
+        JSON.stringify(results)
+      ]);
+
+      if (!saved.rowCount) {
+        throw Error('Results already published');
+      }
+
+      await client.query('COMMIT');
+
+      return {
+        message: 'Results published successfully',
+        version,
+        candidates: results.length
+      };
+
+    } catch (error) {
+
+      await client.query('ROLLBACK');
+      throw error;
+
+    } finally {
+
+      client.release();
+    }
+  });
+
+  // VIEW PUBLISHED RESULT - CANDIDATE ONLY
+
+  route(
+    'get',
+    '/me/results/:version',
+    async (req: any) => {
+
+      if (req.user?.role !== 'candidate') {
+        throw Error('Candidate access required');
+      }
+
+      const result = await q(`
+        SELECT * FROM scoring.publications
+        WHERE version=$1
+      `, [req.params.version]);
+
+      if (!result.rowCount) {
+        throw Error(
+          'Results have not been published yet'
+        );
+      }
+
+      const publication = result.rows[0];
+
+      const marks = publication.data.find(
+        (x: any) => x.id === req.user.id
+      );
+
+      if (!marks) {
+        throw Error('Your result is not available');
+      }
+
+      return {
+        status: 'Published',
+        ...marks,
+        publishedAt: publication.published_at
+      };
+    }
+  );
+}
+
+// OUTBOX EVENT PROCESSOR
+
+if (
+  role === 'allocation' ||
+  role === 'scoring'
+) {
+
+  const queue =
+    role === 'allocation' ? cards : scores;
+
+  setInterval(async () => {
+
+    try {
+
+      const rows = (
+        await q(`
+          SELECT * FROM ${role}.outbox
+          WHERE NOT sent LIMIT 100
+        `)
+      ).rows;
+
+      for (const row of rows) {
+
+        await queue.add(
+          role,
+          row.payload,
+          {
+            jobId: row.id,
+            attempts: 8,
+            backoff: {
+              type: 'exponential',
+              delay: 1000
+            }
+          }
+        );
+
+        await q(`
+          UPDATE ${role}.outbox
+          SET sent=true WHERE id=$1
+        `, [row.id]);
+      }
+
+    } catch (e) {
+
+      console.error(e);
+    }
+
+  }, 1000);
+}
+
+// ADMIT CARD BACKGROUND WORKER
+
+if (role === 'cards') {
+
+  new Worker(
+    'cards',
+    async job => {
+
+const { id, centre } = job.data;
+
+console.log(`Processing admit card: ${id}`);
+
+
+      const key =
+        `cards/${hash(id + centre)}.pdf`;
+
+      const qr = await QRCode.toDataURL(
+        `${id}:${centre}`
+      );
+
+      const doc = new PDFDocument();
+
+      const chunks: Buffer[] = [];
+
+      doc.on('data', x => chunks.push(x));
+
+      const done = new Promise<Buffer>(
+        (resolve, reject) => {
+          doc.on('end', () =>
+            resolve(Buffer.concat(chunks))
+          );
+          doc.on('error', reject);
+        }
+      );
+
+      doc.fontSize(24).text(
+        'ParikshaHub Admit Card'
+      );
+
+      doc.fontSize(14).text(
+        `Candidate: ${id}\nCentre: ${centre}`
+      );
+
+      doc.image(
+        Buffer.from(
+          qr.split(',')[1],
+          'base64'
+        ),
+        { width: 100 }
+      );
+
+      doc.end();
+
+      await put(key, await done);
+
+      await q(`
+        INSERT INTO allocation.cards
+        VALUES ($1, $2)
+        ON CONFLICT(id)
+        DO UPDATE SET object_key=excluded.object_key
+      `, [id, key]);
+
+    },
+    {
+      connection: redis
+    }
+  );
+}
+
+// SCORING BACKGROUND WORKER
+
+if (role === 'scores') {
+
+  new Worker(
+    'scores',
+    async job => {
+
+      const { id, version } = job.data;
+
+      const sheet = (
+        await q(
+          'SELECT * FROM scoring.sheets WHERE id=$1',
+          [id]
+        )
+      ).rows[0];
+
+      const key = (
+        await q(
+          'SELECT * FROM scoring.keys WHERE version=$1',
+          [version]
+        )
+      ).rows[0];
+
+      const result = score(
+        sheet.answers,
+        key.data
+      );
+
+      await q(`
+        INSERT INTO scoring.marks
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT DO NOTHING
+      `, [
+        version,
+        id,
+        sheet.shift,
+        result.raw,
+        result.wrong
+      ]);
+
+    },
+    {
+      connection: redis
+    }
+  );
+}
+
+// EXTERNAL SERVICES SIMULATOR
+
+if (role === 'simulator') {
+
+  route('post', '/payment', async (r: any) => {
+
+    const body = {
+      id: r.body.id,
+      gateway: r.body.gateway,
+      status: 'success'
+    };
+
+    for (let i = 0; i < 2; i++) {
+
+      if (i === 1) {
+        await new Promise(resolve =>
+          setTimeout(resolve, 1500)
+        );
+      }
+
+      const response = await fetch(
+        'http://application:3000/payment/callback',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization:
+              `Bearer ${process.env.DEMO_TOKEN}`
+          },
+          body: JSON.stringify(body)
+        }
+      );
+
+      if (!response.ok) {
+        throw Error('Payment callback failed');
+      }
+    }
+
+    return { ok: true };
+  });
+
+  route('post', '/sms', async () => ({
+    accepted: true
+  }));
+
+  route('post', '/whatsapp', async () => ({
+    accepted: true
+  }));
+
+  route('post', '/department', async () => ({
+    accepted: true
+  }));
+}
+
+// START SERVER
+
+app.listen(3000, () => {
+  console.log(`${role} ready`);
+});

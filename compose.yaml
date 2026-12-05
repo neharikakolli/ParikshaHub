@@ -1,0 +1,121 @@
+x-app: &app
+  build: .
+  environment: &env
+    DATABASE_URL: postgres://demo:demo@db:5432/exam
+    REDIS_URL: redis://redis:6379
+    S3_ENDPOINT: http://storage:9000
+    DEMO_TOKEN: "${DEMO_TOKEN:?DEMO_TOKEN is required}"
+    ALLOW_DEMO_TOKEN: "${ALLOW_DEMO_TOKEN:-false}"
+    JWT_SECRET: "${JWT_SECRET:?JWT_SECRET is required}"
+    ADMIN_PASSWORD: "${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}"
+    EVALUATOR_PASSWORD: "${EVALUATOR_PASSWORD:?EVALUATOR_PASSWORD is required}"
+
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    storage:
+      condition: service_started
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: exam
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U demo -d exam"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pg:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - redis:/data
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -s3.port=9000 -dir=/data
+    volumes:
+      - objects:/data
+
+  migrate:
+    build: .
+    environment:
+      <<: *env
+    command: sh -c "npx tsx src/migrate.ts && npx tsx src/seed.ts"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  application:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: application
+    ports:
+      - "3001:3000"
+
+  allocation:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: allocation
+    ports:
+      - "3002:3000"
+
+  scoring:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: scoring
+    ports:
+      - "3003:3000"
+
+  cards:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: cards
+
+  scores:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: scores
+
+  simulator:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: simulator
+    ports:
+      - "3004:3000"
+
+  web:
+    build: .
+    command: npm exec vite -- --host 0.0.0.0 web
+    ports:
+      - "5173:5173"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pg: {}
+  redis: {}
+  objects: {}

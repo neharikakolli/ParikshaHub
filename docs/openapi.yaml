@@ -1,0 +1,424 @@
+﻿{
+    "openapi":  "3.0.3",
+    "info":  {
+                 "title":  "ParikshaHub draft interfaces",
+                 "version":  "0.1.0"
+             },
+    "paths":  {
+                  "/candidates":  {
+                                      "post":  {
+                                                   "responses":  {
+                                                                     "200":  {
+                                                                                 "description":  "Demo response"
+                                                                             },
+                                                                     "400":  {
+                                                                                 "description":  "Error"
+                                                                             }
+                                                                 },
+                                                   "requestBody":  {
+                                                                       "content":  {
+                                                                                       "application/json":  {
+                                                                                                                "schema":  {
+                                                                                                                               "type":  "object"
+                                                                                                                           }
+                                                                                                            }
+                                                                                   }
+                                                                   }
+                                               }
+                                  },
+                  "/payment/callback":  {
+                                            "post":  {
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "Demo response"
+                                                                                   },
+                                                                           "400":  {
+                                                                                       "description":  "Error"
+                                                                                   }
+                                                                       },
+                                                         "requestBody":  {
+                                                                             "content":  {
+                                                                                             "application/json":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "type":  "object"
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                         }
+                                                                         }
+                                                     }
+                                        },
+                  "/payments":  {
+                                    "get":  {
+                                                "responses":  {
+                                                                  "200":  {
+                                                                              "description":  "Demo response"
+                                                                          },
+                                                                  "400":  {
+                                                                              "description":  "Error"
+                                                                          }
+                                                              }
+                                            }
+                                },
+                  "/allocate":  {
+                                    "post":  {
+                                                 "responses":  {
+                                                                   "200":  {
+                                                                               "description":  "Demo response"
+                                                                           },
+                                                                   "400":  {
+                                                                               "description":  "Error"
+                                                                           }
+                                                               },
+                                                 "requestBody":  {
+                                                                     "content":  {
+                                                                                     "application/json":  {
+                                                                                                              "schema":  {
+                                                                                                                             "type":  "object"
+                                                                                                                         }
+                                                                                                          }
+                                                                                 }
+                                                                 }
+                                             }
+                                },
+                  "/cards":  {
+                                 "get":  {
+                                             "responses":  {
+                                                               "200":  {
+                                                                           "description":  "Demo response"
+                                                                       },
+                                                               "400":  {
+                                                                           "description":  "Error"
+                                                                       }
+                                                           }
+                                         }
+                             },
+                  "/upload/part":  {
+                                       "post":  {
+                                                    "responses":  {
+                                                                      "200":  {
+                                                                                  "description":  "Demo response"
+                                                                              },
+                                                                      "400":  {
+                                                                                  "description":  "Error"
+                                                                              }
+                                                                  },
+                                                    "requestBody":  {
+                                                                        "content":  {
+                                                                                        "application/json":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "type":  "object"
+                                                                                                                            }
+                                                                                                             }
+                                                                                    }
+                                                                    }
+                                                }
+                                   },
+                  "/upload/finish":  {
+                                         "post":  {
+                                                      "responses":  {
+                                                                        "200":  {
+                                                                                    "description":  "Demo response"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Error"
+                                                                                }
+                                                                    },
+                                                      "requestBody":  {
+                                                                          "content":  {
+                                                                                          "application/json":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "type":  "object"
+                                                                                                                              }
+                                                                                                               }
+                                                                                      }
+                                                                      }
+                                                  }
+                                     },
+                  "/keys":  {
+                                "post":  {
+                                             "responses":  {
+                                                               "200":  {
+                                                                           "description":  "Demo response"
+                                                                       },
+                                                               "400":  {
+                                                                           "description":  "Error"
+                                                                       }
+                                                           },
+                                             "requestBody":  {
+                                                                 "content":  {
+                                                                                 "application/json":  {
+                                                                                                          "schema":  {
+                                                                                                                         "type":  "object"
+                                                                                                                     }
+                                                                                                      }
+                                                                             }
+                                                             }
+                                         }
+                            },
+                  "/marks/{version}":  {
+                                           "get":  {
+                                                       "responses":  {
+                                                                         "200":  {
+                                                                                     "description":  "Demo response"
+                                                                                 },
+                                                                         "400":  {
+                                                                                     "description":  "Error"
+                                                                                 }
+                                                                     },
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "version",
+                                                                              "in":  "path",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                          }
+                                                                      ]
+                                                   }
+                                       },
+                  "/payment":  {
+                                   "post":  {
+                                                "responses":  {
+                                                                  "200":  {
+                                                                              "description":  "Demo response"
+                                                                          },
+                                                                  "400":  {
+                                                                              "description":  "Error"
+                                                                          }
+                                                              },
+                                                "requestBody":  {
+                                                                    "content":  {
+                                                                                    "application/json":  {
+                                                                                                             "schema":  {
+                                                                                                                            "type":  "object"
+                                                                                                                        }
+                                                                                                         }
+                                                                                }
+                                                                }
+                                            }
+                               },
+                  "/sms":  {
+                               "post":  {
+                                            "responses":  {
+                                                              "200":  {
+                                                                          "description":  "Demo response"
+                                                                      },
+                                                              "400":  {
+                                                                          "description":  "Error"
+                                                                      }
+                                                          },
+                                            "requestBody":  {
+                                                                "content":  {
+                                                                                "application/json":  {
+                                                                                                         "schema":  {
+                                                                                                                        "type":  "object"
+                                                                                                                    }
+                                                                                                     }
+                                                                            }
+                                                            }
+                                        }
+                           },
+                  "/whatsapp":  {
+                                    "post":  {
+                                                 "responses":  {
+                                                                   "200":  {
+                                                                               "description":  "Demo response"
+                                                                           },
+                                                                   "400":  {
+                                                                               "description":  "Error"
+                                                                           }
+                                                               },
+                                                 "requestBody":  {
+                                                                     "content":  {
+                                                                                     "application/json":  {
+                                                                                                              "schema":  {
+                                                                                                                             "type":  "object"
+                                                                                                                         }
+                                                                                                          }
+                                                                                 }
+                                                                 }
+                                             }
+                                },
+                  "/department":  {
+                                      "post":  {
+                                                   "responses":  {
+                                                                     "200":  {
+                                                                                 "description":  "Demo response"
+                                                                             },
+                                                                     "400":  {
+                                                                                 "description":  "Error"
+                                                                             }
+                                                                 },
+                                                   "requestBody":  {
+                                                                       "content":  {
+                                                                                       "application/json":  {
+                                                                                                                "schema":  {
+                                                                                                                               "type":  "object"
+                                                                                                                           }
+                                                                                                            }
+                                                                                   }
+                                                                   }
+                                               }
+                                  },
+                  "/health":  {
+                                  "get":  {
+                                              "responses":  {
+                                                                "200":  {
+                                                                            "description":  "Demo response"
+                                                                        },
+                                                                "400":  {
+                                                                            "description":  "Error"
+                                                                        }
+                                                            }
+                                          }
+                              },
+                  "/auth/login":  {
+                                      "post":  {
+                                                   "security":  [
+
+                                                                ],
+                                                   "servers":  [
+                                                                   {
+                                                                       "url":  "/api/3001"
+                                                                   }
+                                                               ],
+                                                   "responses":  {
+                                                                     "401":  {
+                                                                                 "description":  "Unauthorized"
+                                                                             },
+                                                                     "403":  {
+                                                                                 "description":  "Forbidden"
+                                                                             },
+                                                                     "400":  {
+                                                                                 "description":  "Invalid request"
+                                                                             },
+                                                                     "200":  {
+                                                                                 "description":  "Successful response"
+                                                                             }
+                                                                 }
+                                               }
+                                  },
+                  "/auth/register":  {
+                                         "post":  {
+                                                      "security":  [
+
+                                                                   ],
+                                                      "servers":  [
+                                                                      {
+                                                                          "url":  "/api/3001"
+                                                                      }
+                                                                  ],
+                                                      "responses":  {
+                                                                        "401":  {
+                                                                                    "description":  "Unauthorized"
+                                                                                },
+                                                                        "403":  {
+                                                                                    "description":  "Forbidden"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Invalid request"
+                                                                                },
+                                                                        "200":  {
+                                                                                    "description":  "Successful response"
+                                                                                }
+                                                                    }
+                                                  }
+                                     },
+                  "/me/admit-card":  {
+                                         "get":  {
+                                                     "responses":  {
+                                                                       "401":  {
+                                                                                   "description":  "Unauthorized"
+                                                                               },
+                                                                       "403":  {
+                                                                                   "description":  "Forbidden"
+                                                                               },
+                                                                       "400":  {
+                                                                                   "description":  "Invalid request"
+                                                                               },
+                                                                       "200":  {
+                                                                                   "description":  "Successful response"
+                                                                               }
+                                                                   },
+                                                     "servers":  [
+                                                                     {
+                                                                         "url":  "/api/3002"
+                                                                     }
+                                                                 ]
+                                                 }
+                                     },
+                  "/publish":  {
+                                   "post":  {
+                                                "responses":  {
+                                                                  "401":  {
+                                                                              "description":  "Unauthorized"
+                                                                          },
+                                                                  "403":  {
+                                                                              "description":  "Forbidden"
+                                                                          },
+                                                                  "400":  {
+                                                                              "description":  "Invalid request"
+                                                                          },
+                                                                  "200":  {
+                                                                              "description":  "Successful response"
+                                                                          }
+                                                              },
+                                                "servers":  [
+                                                                {
+                                                                    "url":  "/api/3003"
+                                                                }
+                                                            ]
+                                            }
+                               },
+                  "/me/results/{version}":  {
+                                                "get":  {
+                                                            "parameters":  [
+                                                                               {
+                                                                                   "name":  "version",
+                                                                                   "in":  "path",
+                                                                                   "schema":  {
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                   "required":  true
+                                                                               }
+                                                                           ],
+                                                            "servers":  [
+                                                                            {
+                                                                                "url":  "/api/3003"
+                                                                            }
+                                                                        ],
+                                                            "responses":  {
+                                                                              "401":  {
+                                                                                          "description":  "Unauthorized"
+                                                                                      },
+                                                                              "403":  {
+                                                                                          "description":  "Forbidden"
+                                                                                      },
+                                                                              "400":  {
+                                                                                          "description":  "Invalid request"
+                                                                                      },
+                                                                              "200":  {
+                                                                                          "description":  "Successful response"
+                                                                                      }
+                                                                          }
+                                                        }
+                                            }
+              },
+    "components":  {
+                       "securitySchemes":  {
+                                               "bearerAuth":  {
+                                                                  "scheme":  "bearer",
+                                                                  "type":  "http",
+                                                                  "bearerFormat":  "JWT"
+                                                              }
+                                           }
+                   },
+    "security":  [
+                     {
+                         "bearerAuth":  [
+
+                                        ]
+                     }
+                 ]
+}
