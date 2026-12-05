@@ -1,13 +1,83 @@
 {
-  "version": "7",
-  "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1796457600000,
-      "tag": "0000_initial",
-      "breakpoints": false
-    }
-  ]
+    "version":  "7",
+    "dialect":  "postgresql",
+    "entries":  [
+                    {
+                        "idx":  0,
+                        "version":  "7",
+                        "when":  1796457600000,
+                        "tag":  "0000_initial",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  1,
+                        "version":  "7",
+                        "when":  1796457601000,
+                        "tag":  "0001_payment",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  2,
+                        "version":  "7",
+                        "when":  1796457602000,
+                        "tag":  "0002_cards",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  3,
+                        "version":  "7",
+                        "when":  1796457603000,
+                        "tag":  "0003_allocation",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  4,
+                        "version":  "7",
+                        "when":  1796457604000,
+                        "tag":  "0004_review",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  5,
+                        "version":  "7",
+                        "when":  1796457605000,
+                        "tag":  "0005_objections",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  6,
+                        "version":  "7",
+                        "when":  1796457606000,
+                        "tag":  "0006_publication",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  7,
+                        "version":  "7",
+                        "when":  1796457607000,
+                        "tag":  "0007_notifications",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  8,
+                        "version":  "7",
+                        "when":  1796457608000,
+                        "tag":  "0008_attendance",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  9,
+                        "version":  "7",
+                        "when":  1796457609000,
+                        "tag":  "0009_events",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  10,
+                        "version":  "7",
+                        "when":  1796457610000,
+                        "tag":  "0010_read_model",
+                        "breakpoints":  false
+                    }
+                ]
 }

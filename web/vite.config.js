@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 
 export default defineConfig({
   server: {
@@ -6,6 +6,11 @@ export default defineConfig({
     port: 5173,
 
     proxy: {
+        '/api/3005': {
+            target: 'http://results:3000',
+            changeOrigin: true,
+            rewrite: path => path.replace(/^\/api\/3005/, '')
+        },
       '/api/3001': {
         target: 'http://application:3000',
         changeOrigin: true,

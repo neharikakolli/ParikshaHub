@@ -1,4 +1,4 @@
-x-app: &app
+﻿x-app: &app
   build: .
   environment: &env
     DATABASE_URL: postgres://demo:demo@db:5432/exam
@@ -106,6 +106,14 @@ services:
     ports:
       - "3004:3000"
 
+  results:
+    <<: *app
+    command: ["npx", "tsx", "src/result-service.ts"]
+    environment:
+      DATABASE_URL: postgres://demo:demo@db:5432/exam
+      JWT_SECRET: ${JWT_SECRET:?required}
+    ports:
+      - "3005:3000"
   web:
     build: .
     command: npm exec vite -- --host 0.0.0.0 web

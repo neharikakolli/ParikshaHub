@@ -1,0 +1,10 @@
+ALTER TABLE allocation.seats
+ADD COLUMN IF NOT EXISTS shift TEXT DEFAULT '1';
+ALTER TABLE allocation.seats
+ADD COLUMN IF NOT EXISTS revision INTEGER DEFAULT 1;
+ALTER TABLE allocation.cards
+ADD COLUMN IF NOT EXISTS revision INTEGER DEFAULT 1;
+ALTER TABLE allocation.cards
+ADD COLUMN IF NOT EXISTS token TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_card_token
+ON allocation.cards(token);

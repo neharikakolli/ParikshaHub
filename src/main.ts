@@ -1,3 +1,19 @@
+﻿import { registerRecoveryRoutes, registerReadModelRoutes } from './recovery-routes.js';
+import { decodeScoreEvent, registerEventRoutes } from './event-routes.js';
+import { registerAttendanceRoutes } from './attendance-routes.js';
+import { registerNotificationRoutes } from './notification-routes.js';
+import { rankResults } from './merit.js';
+import { selectShiftKey, registerRevisionRoutes } from './revision-routes.js';
+import { registerObjectionRoutes } from './objection-routes.js';
+import { registerReviewRoutes } from './review-routes.js';
+import { registerScanningHub } from './scanning-hub.js';
+import { registerPhotoRoutes } from './photo-routes.js';
+import { registerAllocationRoutes } from './allocation-routes.js';
+import { cardToken, registerCardVerification } from './card-verification.js';
+import { allocateShifts, reallocateCancelled } from './shift-allocation.js';
+import { registerGatewayRoutes } from './gateway.js';
+import { registerPaymentRoutes } from './payment-routes.js';
+
 import express from 'express';
 import pg from 'pg';
 import { Queue, Worker } from 'bullmq';
@@ -87,6 +103,23 @@ app.use(express.json({
 // AUTHENTICATION AND AUTHORIZATION
 
 app.use((req, res, next) => {
+if (
+    role === 'simulator' &&
+    process.env.DEMO_TOKEN &&
+    req.headers.authorization === `Bearer ${process.env.DEMO_TOKEN}` &&
+    req.method === 'POST' &&
+    ['/notify/send','/notify/status','/notify/department'].includes(req.path)
+) return next();
+if (
+    req.headers.authorization === `Bearer ${process.env.DEMO_TOKEN}` &&
+    process.env.DEMO_TOKEN &&
+    req.method === 'POST' &&
+    (
+        (role === 'application' && req.path === '/payment/fee') ||
+        (role === 'simulator' && req.path === '/payment/status')
+    )
+) return next();
+  if (role === 'allocation' && req.method === 'GET' && req.path.startsWith('/verify/')) return next();
 
   res.setHeader(
     'Access-Control-Allow-Origin',
@@ -154,7 +187,7 @@ app.use((req, res, next) => {
       if (
         role === 'scoring' &&
         (
-          path.startsWith('/upload/') ||
+          (path.startsWith('/upload/') || path.startsWith('/review/')) ||
           path === '/keys' ||
           path.startsWith('/marks/')
         )
@@ -164,6 +197,16 @@ app.use((req, res, next) => {
     }
 
     if (user.role === 'candidate') {
+if (role === 'scoring' && req.method === 'GET' && req.path.startsWith('/me/fast-result/')) return next();
+if (role === 'scoring' && req.method === 'GET' && req.path.startsWith('/me/changes/')) return next();
+if (
+    role === 'scoring' &&
+    (
+        (req.path === '/objections' && req.method === 'POST') ||
+        (req.path === '/me/objections' && req.method === 'GET')
+    )
+) return next();
+if (role === 'allocation' && req.path === '/me/photo' && req.method === 'POST') return next();
 
       if (
         role === 'scoring' &&
@@ -234,6 +277,7 @@ const route = (
 // APPLICATION SERVICE
 
 if (role === 'application') {
+registerPaymentRoutes(route, q);
 
   app.post('/auth/register', async (req, res) => {
     try {
@@ -391,6 +435,10 @@ if (role === 'application') {
 // ALLOCATION SERVICE
 
 if (role === 'allocation') {
+registerRecoveryRoutes(route, cards);
+  registerCardVerification(app, q);
+  registerAllocationRoutes(route, pool);
+registerPhotoRoutes(route, pool);
 
   // DOWNLOAD ADMIT CARD
 
@@ -407,7 +455,7 @@ if (role === 'allocation') {
       }
 
       const result = await q(
-        'SELECT object_key FROM allocation.cards WHERE id=$1',
+        'SELECT c.object_key FROM allocation.cards c JOIN allocation.seats s ON s.id=c.id WHERE c.id=$1 AND c.revision=s.revision',
         [user.id]
       );
 
@@ -517,7 +565,7 @@ if (role === 'allocation') {
   route('get', '/cards', async () => {
     return (
       await q(
-        'SELECT * FROM allocation.cards ORDER BY id'
+        'SELECT c.* FROM allocation.cards c JOIN allocation.seats s ON c.id=s.id AND c.revision=s.revision ORDER BY c.id'
       )
     ).rows;
   });
@@ -526,6 +574,14 @@ if (role === 'allocation') {
 // SCORING SERVICE
 
 if (role === 'scoring') {
+registerRecoveryRoutes(route, scores);
+registerReadModelRoutes(route, q);
+registerEventRoutes(route, pool);
+registerAttendanceRoutes(route, pool);
+registerNotificationRoutes(route, q, role);
+registerRevisionRoutes(route, q);
+registerObjectionRoutes(route, pool);
+registerReviewRoutes(route, pool, put, hash);
 
   // UPLOAD ANSWER SHEET PART
 
@@ -624,9 +680,7 @@ if (role === 'scoring') {
       await c.query('BEGIN');
 
       await c.query(`
-        INSERT INTO scoring.keys
-        VALUES ($1, $2)
-        ON CONFLICT DO NOTHING
+        INSERT INTO scoring.keys VALUES($1,$2)
       `, [
         version,
         JSON.stringify(key)
@@ -690,6 +744,12 @@ if (role === 'scoring') {
   // PUBLISH RESULTS - ADMIN ONLY
 
   route('post', '/publish', async (req: any) => {
+const pendingReviews = await q(
+    "SELECT COUNT(*) AS count FROM scoring.manual_review WHERE status='pending'"
+);
+if (Number(pendingReviews.rows[0].count) > 0) {
+    throw Error('Manual reviews must finish before publication');
+}
 
     const { version } = req.body;
 
@@ -736,20 +796,49 @@ if (role === 'scoring') {
         throw Error('Scoring is not complete');
       }
 
-      const results = normalize(rows);
+      const results = rankResults(normalize(rows));
+const releaseAt = new Date(
+    req.body.releaseAt ?? Date.now()
+);
+if (!Number.isFinite(releaseAt.getTime())) {
+    throw Error('Invalid publication date');
+}
 
       const saved = await client.query(`
-        INSERT INTO scoring.publications(version, data)
-        VALUES ($1, $2)
+        INSERT INTO scoring.publications(version,data,release_at,reason) VALUES($1,$2,$3,$4)
         ON CONFLICT DO NOTHING
-      `, [
-        version,
-        JSON.stringify(results)
-      ]);
+      `, [version, JSON.stringify(results), releaseAt.toISOString(), req.body.reason || "Initial publication"]);
 
       if (!saved.rowCount) {
         throw Error('Results already published');
       }
+await client.query(`
+    INSERT INTO scoring.result_read_model
+    (version,candidate_id,data,release_at)
+    SELECT p.version,r->>'id',r,p.release_at
+    FROM scoring.publications p
+    CROSS JOIN LATERAL jsonb_array_elements(p.data) r
+    WHERE p.version=$1
+    ON CONFLICT DO NOTHING
+`, [version]);
+await client.query(`
+    INSERT INTO scoring.event_history
+    (event_id,event_type,schema_version,payload)
+    SELECT $1,'ResultsPublished',1,
+        jsonb_build_object(
+            'version',version,
+            'results',data,
+            'releaseAt',release_at,
+            'reason',reason,
+            'publishedAt',published_at
+        )
+    FROM scoring.publications
+    WHERE version=$2
+    ON CONFLICT DO NOTHING
+`, [
+    hash('ResultsPublished:' + version),
+    version
+]);
 
       await client.query('COMMIT');
 
@@ -839,6 +928,7 @@ if (
           row.payload,
           {
             jobId: row.id,
+priority: row.payload.priority ?? 10,
             attempts: 8,
             backoff: {
               type: 'exponential',
@@ -870,16 +960,21 @@ if (role === 'cards') {
     async job => {
 
 const { id, centre } = job.data;
+const revision = job.data.revision ?? 1;
+const shift = job.data.shift ?? '1';
+const current = await q(
+    'SELECT id, photo FROM allocation.seats WHERE id=$1 AND centre=$2 AND revision=$3 AND shift=$4',
+    [id, centre, revision, shift]
+);
+if (!current.rowCount) return;
 
 console.log(`Processing admit card: ${id}`);
 
 
       const key =
-        `cards/${hash(id + centre)}.pdf`;
+        `cards/${hash(JSON.stringify([id, centre, shift, revision]))}.pdf`;
 
-      const qr = await QRCode.toDataURL(
-        `${id}:${centre}`
-      );
+      const qr = await QRCode.toDataURL(`${process.env.PUBLIC_URL || "http://localhost:5173"}/api/3002/verify/${cardToken(key)}`);
 
       const doc = new PDFDocument();
 
@@ -901,7 +996,7 @@ console.log(`Processing admit card: ${id}`);
       );
 
       doc.fontSize(14).text(
-        `Candidate: ${id}\nCentre: ${centre}`
+        `Candidate: ${id}\nCentre: ${centre}\nShift: ${shift}\nRevision: ${revision}`
       );
 
       doc.image(
@@ -912,16 +1007,30 @@ console.log(`Processing admit card: ${id}`);
         { width: 100 }
       );
 
-      doc.end();
+      if (current.rows[0].photo) {
+    const photo = current.rows[0].photo;
+    doc.image(
+        Buffer.from(photo.split(',')[1], 'base64'),
+        { fit: [100, 120] }
+    );
+}
+doc.end();
 
       await put(key, await done);
 
       await q(`
         INSERT INTO allocation.cards
-        VALUES ($1, $2)
-        ON CONFLICT(id)
-        DO UPDATE SET object_key=excluded.object_key
-      `, [id, key]);
+(id, object_key, revision, token)
+SELECT $1, $2, $3, $4
+FROM allocation.seats
+WHERE id=$1 AND centre=$5
+AND revision=$3 AND shift=$6
+ON CONFLICT(id) DO UPDATE SET
+object_key=excluded.object_key,
+revision=excluded.revision,
+token=excluded.token
+WHERE allocation.cards.revision <= excluded.revision
+`, [id, key, revision, cardToken(key), centre, shift]);
 
     },
     {
@@ -938,7 +1047,7 @@ if (role === 'scores') {
     'scores',
     async job => {
 
-      const { id, version } = job.data;
+      const { id, version } = decodeScoreEvent(job.data);
 
       const sheet = (
         await q(
@@ -954,10 +1063,7 @@ if (role === 'scores') {
         )
       ).rows[0];
 
-      const result = score(
-        sheet.answers,
-        key.data
-      );
+      const result = score(sheet.answers, selectShiftKey(key.data, sheet.shift));
 
       await q(`
         INSERT INTO scoring.marks
@@ -981,45 +1087,12 @@ if (role === 'scores') {
 // EXTERNAL SERVICES SIMULATOR
 
 if (role === 'simulator') {
+registerNotificationRoutes(route, q, role);
 
-  route('post', '/payment', async (r: any) => {
+  registerGatewayRoutes(route, q);
+registerScanningHub(route);
 
-    const body = {
-      id: r.body.id,
-      gateway: r.body.gateway,
-      status: 'success'
-    };
-
-    for (let i = 0; i < 2; i++) {
-
-      if (i === 1) {
-        await new Promise(resolve =>
-          setTimeout(resolve, 1500)
-        );
-      }
-
-      const response = await fetch(
-        'http://application:3000/payment/callback',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization:
-              `Bearer ${process.env.DEMO_TOKEN}`
-          },
-          body: JSON.stringify(body)
-        }
-      );
-
-      if (!response.ok) {
-        throw Error('Payment callback failed');
-      }
-    }
-
-    return { ok: true };
-  });
-
-  route('post', '/sms', async () => ({
+route('post', '/sms', async () => ({
     accepted: true
   }));
 
@@ -1037,3 +1110,22 @@ if (role === 'simulator') {
 app.listen(3000, () => {
   console.log(`${role} ready`);
 });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
