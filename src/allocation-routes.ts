@@ -1,3 +1,4 @@
+import {traceId} from './trace-context.js';
 import { allocateShifts, reallocateCancelled } from './shift-allocation.js';
 export function registerAllocationRoutes(route: any, pool: any) {
     async function transaction(fn: any) {
@@ -38,7 +39,7 @@ export function registerAllocationRoutes(route: any, pool: any) {
             ON CONFLICT DO NOTHING
         `, [
             `card-${saved.revision}`,
-            JSON.stringify(saved)
+            JSON.stringify({...saved,correlationId:traceId()})
         ]);
         return saved;
     }

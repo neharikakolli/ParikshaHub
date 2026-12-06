@@ -40,8 +40,8 @@ export function registerSelectionRoutes(
         }
         const rank=Number(result.rows[0].merit_rank);
         return {
-            valid:rank<=3200,
-            status:rank<=3200?'selected':'not_selected',
+            valid:Number.isInteger(rank) && rank>0 && rank<=3200,
+            status:Number.isInteger(rank) && rank>0 && rank<=3200?'selected':'not_selected',
             version:r.params.version
         };
     });

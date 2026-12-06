@@ -178,3 +178,5 @@ test generation and documentation. Outputs were checked
 using local execution, database queries, Docker logs,
 unit tests and integration tests. Remaining failures
 are disclosed rather than marked as passing.
+
+Final runtime verification: All five API health checks passed. Provenance audit measured 908 traces, with zero missing key or normalization versions. Only one trace has original image provenance; 907 legacy traces lack images. Full database isolation and event orchestration remain incomplete.

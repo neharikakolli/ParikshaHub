@@ -103,7 +103,17 @@ async function put(key: string, body: any) {
 // EXPRESS APPLICATION
 
 const app = express();
-app.disable('x-powered-by');
+app.disable('x-powered-by');app.use((req,res,next)=>{
+    if(
+        req.path.startsWith('/me/') ||
+        req.path.startsWith('/selection/') ||
+        req.path.startsWith('/verify/') ||
+        req.path.startsWith('/trace/')
+    ){
+        res.setHeader('Cache-Control','no-store');
+    }
+    next();
+});
 app.use((req, res, next) => {
     const supplied = req.get('X-Correlation-ID');
     const correlationId =
@@ -238,7 +248,11 @@ if (
         (req.path === '/me/objections' && req.method === 'GET')
     )
 ) return next();
-if (role === 'allocation' && req.path === '/me/card-status' && req.method === 'GET') return next();
+if (role === 'allocation' && req.path === '/me/card-status' && req.method === 'GET') return next();if (
+    role === 'scoring' &&
+    req.method === 'GET' &&
+    req.path.startsWith('/selection/verify/')
+) return next();
 if (role === 'allocation' && req.path === '/me/photo' && req.method === 'POST') return next();
 
       if (
@@ -704,7 +718,7 @@ registerSelectionRoutes(route,pool);
       console.warn(JSON.stringify({event:'ManualReviewRequired',sheetId:id,shift})); return {ok:false,status:'manual_review'};
     }
 
-    const key = `sheets/${hash(id)}.json`;
+    const key = `sheets/${hash(JSON.stringify([id,shift,answers]))}.json`;
 
     await put(
       key,

@@ -1,3 +1,4 @@
+import {withTrace} from './trace-context.js';
 import { registerRecoveryRoutes } from './recovery-routes.js';
 import {Queue,Worker,QueueEvents} from 'bullmq';
 import Redis from 'ioredis';
@@ -31,7 +32,7 @@ const handlers=new Map<string,any>();
                 if(!handler){
                     throw Error('Unknown queued operation');
                 }
-                return handler({
+                return withTrace(job.data.correlationId || String(job.id), () => handler({
                     body:job.data.body,correlationId:job.data.correlationId,
                     user:job.data.user,
                     headers:{
@@ -39,7 +40,7 @@ const handlers=new Map<string,any>();
                     },
                     params:{},
                     query:{}
-                });
+                }));
             },
             {
                 connection,
@@ -50,7 +51,7 @@ const handlers=new Map<string,any>();
         worker.on('completed',job=>{
             console.log(JSON.stringify({
                 worker:queueName,
-                jobId:job.id,
+                jobId:job.id,correlationId:job.data.correlationId || String(job.id),
                 status:'completed'
             }));
         });

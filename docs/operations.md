@@ -62,3 +62,5 @@ in the local demonstration environment.
 - P95 latency: 886 ms.
 - Local infrastructure hosting expenditure: zero.
 - Production infrastructure cost has not been validated.
+
+Provenance audit: docker compose -p parikshahub-new exec -T application npx tsx src/provenance-coverage.ts

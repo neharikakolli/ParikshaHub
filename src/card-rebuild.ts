@@ -20,11 +20,11 @@ export function registerCardRebuild(route:any,pool:any){
             ON c.id=s.id
             AND c.revision=s.revision
             WHERE s.centre IS NOT NULL
-            AND c.id IS NULL
+            AND (c.id IS NULL OR $3::boolean)
             AND ($2::text IS NULL OR s.id=$2)
         `,[
             'rebuild-'+randomUUID(),
-            r.body?.id || null
+            r.body?.id || null, r.body?.force === true
         ]);
         return {queued:result.rowCount};
     });
