@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 
@@ -436,6 +436,9 @@ function App() {
                 <span className="service-icon">03</span>
                 <h2>Admit Card</h2>
                 <p>Download your examination admit card.</p>
+                <button disabled={busy} onClick={()=>call(3002,'/me/card-status')}>
+                    Check Card Status
+                </button>
 
                 <button
                   disabled={busy}
@@ -507,6 +510,61 @@ function App() {
           </>
         )}
 
+        {user.role === 'candidate' && (
+          <div className="panel">
+            <h2>Additional Candidate Services</h2>
+            <label>Update Photograph</label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg"
+              disabled={busy}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 1400000) {
+                  alert('Please select an image below 1.4 MB');
+                  return;
+                }
+                const reader = new FileReader();
+                reader.onload = () =>
+                  call(3002, '/me/photo', {
+                    photo: reader.result
+                  });
+                reader.readAsDataURL(file);
+              }}
+            />
+            <div className="actions">
+              <button disabled={busy} onClick={() => {
+                const question = Number(prompt('Question number (1-150)'));
+                const reason = prompt('Reason for objection');
+                if (!reason || !Number.isInteger(question) ||
+                    question < 1 || question > 150) return;
+                if (confirm('Submit objection with simulated Rs.100 fee?')) {
+                  call(3003, '/objections', {
+                    version, question, reason
+                  });
+                }
+              }}>
+                Submit Objection
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003, '/me/objections')}>
+                View Objections and Refunds
+              </button>
+              <button disabled={busy} onClick={() => {
+                const oldVersion = prompt('Previous result version');
+                if (!oldVersion) return;
+                call(3003,
+                  '/me/changes/' +
+                  encodeURIComponent(oldVersion) + '/' +
+                  encodeURIComponent(version)
+                );
+              }}>
+                Compare Revised Results
+              </button>
+            </div>
+          </div>
+        )}
         {/* ADMIN DASHBOARD */}
 
         {user.role === 'admin' && (
@@ -578,6 +636,128 @@ function App() {
           </>
         )}
 
+        {user.role === 'admin' && (
+          <div className="panel">
+            <h2>Advanced Administration</h2>
+            <div className="actions">
+              <button disabled={busy} onClick={() => {
+                if (!confirm('Replace existing allocations with demo shift allocations?')) return;
+                call(3002, '/allocate/shifts', {
+                  candidates: [{
+                    id,
+                    time: 1,
+                    prefs: ['A'],
+                    accessible: false,
+                    scribe: false
+                  }],
+                  centres: [
+                    {id:'A1',district:'A',capacity:20,accessible:true,scribes:5},
+                    {id:'A2',district:'A',capacity:20,accessible:true,scribes:5}
+                  ]
+                });
+              }}>
+                Allocate Demo Shifts
+              </button>
+              <button disabled={busy} onClick={() => {
+                const cancelledCentre = prompt('Centre ID to cancel');
+                if (cancelledCentre &&
+                    confirm('Cancel centre and reallocate candidates?')) {
+                  call(3002, '/allocate/cancel', {
+                    cancelledCentre
+                  });
+                }
+              }}>
+                Cancel Exam Centre
+              </button>
+              <button disabled={busy} onClick={() => {
+                const value = prompt(
+                  'Release date and time (YYYY-MM-DDTHH:mm:ss)'
+                );
+                if (!value) return;
+                const release = new Date(value);
+                if (!Number.isFinite(release.getTime())) {
+                  alert('Invalid release date');
+                  return;
+                }
+                const reason = prompt('Publication reason');
+                if (!reason) return;
+                call(3003, '/publish', {
+                  version,
+                  releaseAt: release.toISOString(),
+                  reason
+                });
+              }}>
+                Schedule Result Publication
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/notifications/start', {version})}>
+                Notify Candidates
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/notifications/departments', {version})}>
+                Notify Departments
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/notifications/status')}>
+                Notification Status
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/objections/pending')}>
+                Pending Objections
+              </button>
+              <button disabled={busy} onClick={() => {
+                const objectionId = prompt('Objection ID');
+                if (!objectionId) return;
+                const decision = prompt('Enter uphold or reject');
+                if (!['uphold','reject'].includes(decision)) return;
+                call(3003, '/objections/decide', {
+                  id: objectionId,
+                  upheld: decision === 'uphold'
+                });
+              }}>
+                Decide Objection
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/attendance/conflicts')}>
+                Attendance Conflicts
+              </button>
+              <button disabled={busy}
+                onClick={() => call(3003,
+                  '/attendance/status')}>
+                Attendance Status
+              </button>
+            </div>
+          </div>
+        )}
+        {['admin','evaluator'].includes(user.role) && (
+          <div className="panel">
+            <h2>Manual Answer Sheet Review</h2>
+            <div className="actions">
+              <button disabled={busy}
+                onClick={() => call(3003, '/review/pending')}>
+                Pending Reviews
+              </button>
+              <button disabled={busy} onClick={() => {
+                const sheetId = prompt('Answer sheet ID');
+                const reason = prompt('Review reason');
+                if (sheetId && reason) {
+                  call(3003, '/review/flag', {
+                    id: sheetId,
+                    shift: '1',
+                    reason
+                  });
+                }
+              }}>
+                Flag Unreadable Sheet
+              </button>
+            </div>
+          </div>
+        )}
         {/* SCORING DASHBOARD */}
 
         {['admin', 'evaluator'].includes(user.role) && (

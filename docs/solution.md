@@ -1,30 +1,144 @@
 ﻿# ParikshaHub - Solution Design
+## Objective
+A reliable examination management platform for registration, payments, allocation, admit cards, scoring and result publication.
 ## Architecture
-React frontend with an API proxy, three Express backend services,
-PostgreSQL, Redis, BullMQ and SeaweedFS object storage.
-## Design Decisions
+React Vite frontend communicates with Application, Allocation, Scoring and independent Results services through an API proxy.
+Allocation Service -> Redis BullMQ -> Card Worker -> SeaweedFS
+Scoring Service -> Redis BullMQ -> Score Worker -> PostgreSQL
+Results Service -> Indexed PostgreSQL Read Model
+Application Service -> Payment Simulator
+## Technology Decisions
+- React and Vite for frontend development.
+- Node.js, Express and TypeScript for backend services.
+- PostgreSQL and Drizzle for persistent data and migrations.
+- Redis and BullMQ for persistent queues and worker recovery.
+- SeaweedFS for S3-compatible object storage.
 - JWT authentication and bcrypt password hashing.
-- Role-based authorization.
-- Drizzle database migrations.
-- Transactional outbox and persistent queues.
-- Deterministic candidate allocation.
-- Recoverable admit card generation.
-- Resumable uploads and duplicate detection.
-- Versioned scoring and published results.
-## Verified Tests
-- Scenario 1: Passed.
-- Scenario 2: 900000 candidates allocated in memory in 2596 ms.
-- Scenario 4: Worker interruption and recovery passed.
-- Scenario 7: Passed.
-- Scenario 10: Passed.
-- Unit tests: 3 out of 3 passed.
+- Transactional outbox and idempotent processing.
+- Independent result lookup service.
+## Assumptions
+- Payment and notification providers are simulated.
+- Answer sheets are represented as structured JSON.
+- Zero-variance normalization uses the overall mean.
+- Local execution is permitted by the updated assessment instructions.
+## Scenario Coverage
+| Scenario | Feature | Status |
+|---|---|---|
+| 1 | Payment callbacks | Runner passed |
+| 2 | Deterministic allocation | Runner passed |
+| 3 | Centre cancellation | Implemented, unverified |
+| 4 | Card worker recovery | Passed |
+| 5 | Photo update | Implemented, unverified |
+| 6 | Concurrent card downloads | Not load tested |
+| 7 | Resumable uploads | Runner passed |
+| 8 | Manual review | Partial |
+| 9 | Objections and refunds | Partial |
+| 10 | Revised answer key | Runner passed |
+| 11 | Scoring worker recovery | Not verified |
+| 12 | Scheduled result publication | Partial |
+| 13 | Notification fallback | Implemented, unverified |
+| 14 | Department notifications | Partial |
+| 15 | Attendance synchronization | Partial |
+| 16 | Corrupt sheet handling | Partial |
+| 17 | Event version compatibility | Partial |
+| 18 | Merit list recovery | Snapshot recovery implemented |
+## Verified Test Results
+- Mandatory scenario runner: 5/5 passed.
+- Unit and randomized test command: exit code 0.
+- API health checks: 5/5 passed.
+- Earlier allocation benchmark: 900000 candidates in memory in 2596 ms.
+- Earlier card worker interruption: all 20 cards completed after restart.
+- Result lookup: 100 successful requests and zero failures.
+- Elapsed time: 337 ms.
+- P95 latency: 294 ms.
+- Throughput: 296.74 requests per second.
+- Result lookup remained available while the scoring worker was stopped.
 ## Limitations
-Payment processing is simulated.
-Allocation uses a greedy algorithm.
-Complete shift and scribe management is not implemented.
-Answer sheets use JSON rather than scanned images.
-QR verification and card invalidation are not implemented.
-Normalization is simplified.
-Production-scale performance is not verified.
-Other scenarios are not fully implemented.
-AI assistance was used during implementation.
+- Scaled-down local prototype.
+- Shared PostgreSQL instance and some cross-schema dependencies.
+- Greedy allocation is not globally optimal.
+- Payment and scanning integrations are simulated.
+- Objection payment atomicity requires improvement.
+- Attendance conflicts block publication but do not fully prevent scoring.
+- Notification retries and advanced scenarios require further verification.
+- Full event replay and production-scale performance are not verified.
+- Fresh-clone startup verification is pending.
+## AI Assistance
+AI assistance was used for implementation, debugging, test generation and documentation. Docker builds, automated tests, scenario runners and browser checks were used for verification.
+## Latest verified assessment results
+- Unit and invariant tests: 14/14 passed.
+- Integration checks: 12/12 passed across two runs.
+- Allocation benchmark: 900,000 in-memory candidates.
+- Admit card downloads: 100 successful, zero failures.
+- Admit card download p95: 903 ms.
+- Result lookups: 100 successful, zero failures.
+- Result lookup p95: 294 ms.
+- Result lookup throughput: approximately 297 requests/sec.
+- Scoring worker interruption and recovery verified.
+- Department outage recovery: 40/40 delivered after 40 recorded retry attempts.
+- Legacy and version 2 score-event compatibility verified.
+- Merit snapshot and result index reconstruction verified.
+These are scaled-down local measurements, not production capacity claims.
+### Known limitations
+- Services share a PostgreSQL instance and some cross-schema access.
+- Several scenarios have partial rather than exhaustive verification.
+- External payment, scanning and notification providers are simulated.
+- Full production-scale throughput has not been established.
+- Complete distributed tracing and service-owned database isolation remain future improvements.
+- Department recovery was verified using a synthetic publication.
+- Integration tests should run against isolated demo data.
+### Automated verification
+Run the consolidated PowerShell verification script:
+    .\verify.ps1
+The script combines existing unit, scenario, integration and load checks.
+Some worker outage tests require separate fault-injection procedures.
+### Deployment
+The employer's updated instructions waive live deployment.
+The application is demonstrated using the local Docker Compose environment.
+## Final verification evidence - 6 December 2026
+The following results were observed on the local Docker environment.
+| Verification | Observed result |
+|---|---|
+| Unit and invariant tests | 14/14 passed |
+| Advanced integration scenarios | 12/12 across initial run and corrected retest |
+| Allocation algorithm | 900,000 synthetic candidates in 2,596 ms, in memory |
+| Admit card downloads | 100/100 successful, p95 903 ms |
+| Card worker recovery | 20/20 cards generated after restart |
+| Scoring worker recovery | Original and revised marks preserved |
+| Candidate notification | 23/23 delivered |
+| Automatic WhatsApp fallback | Deterministic SMS failure recovered |
+| Department recovery | 40/40 delivered after simulator recovery |
+| Multi-shift republication | 29 candidates, two shifts |
+| Publication revisions | Numbered audit chain verified |
+| Candidate revision explanation | Previous and revised marks verified |
+| Result lookup during scoring outage | 100/100 successful |
+| Latest independent result load | 569 ms elapsed, p95 477 ms |
+| Latest result throughput | 175.75 requests per second |
+| Unauthenticated result access | Blocked |
+| Candidate access to admin event history | Blocked |
+### Remaining limitations
+- Worker recovery tests exercise queued work during outages,
+  not interruption halfway through an individual operation.
+- PostgreSQL is shared with logical schema separation;
+  complete independent database ownership is not implemented.
+- Scanning uses synthetic answer data rather than physical
+  image recognition.
+- Load tests are scaled-down local measurements and do not
+  establish production-scale capacity.
+- The allocation benchmark measures the in-memory algorithm,
+  not full database and network processing.
+- The result availability fixture directly populates the
+  read model. Publication is tested separately.
+- Notification fallback was verified with a deterministic
+  synthetic failure, not a full-scale notification campaign.
+- Publication revisions use a global demo examination chain.
+- Full event replay, distributed tracing, backpressure,
+  exhaustive fault injection and all privacy invariants
+  are not fully implemented or verified.
+- The combined verification runner requires fresh-clone
+  validation.
+### AI assistance
+AI assistance was used for implementation suggestions,
+debugging, test scripts and documentation. Verification was
+performed by executing the application and tests locally.
+Reported measurements are observed outputs, not estimates.

@@ -78,6 +78,20 @@
                         "when":  1796457610000,
                         "tag":  "0010_read_model",
                         "breakpoints":  false
+                    },
+                    {
+                        "idx":  11,
+                        "version":  "7",
+                        "when":  1796457611000,
+                        "tag":  "0011_objection_payments",
+                        "breakpoints":  false
+                    },
+                    {
+                        "idx":  12,
+                        "version":  "7",
+                        "when":  1796560189463,
+                        "tag":  "0012_publication_audit",
+                        "breakpoints":  true
                     }
                 ]
 }

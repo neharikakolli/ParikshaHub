@@ -385,7 +385,7 @@
                                                                            ],
                                                             "servers":  [
                                                                             {
-                                                                                "url":  "/api/3003"
+                                                                                "url":  "/api/3005"
                                                                             }
                                                                         ],
                                                             "responses":  {
@@ -403,7 +403,822 @@
                                                                                       }
                                                                           }
                                                         }
-                                            }
+                                            },
+                  "/payment/waiver":  {
+                                          "post":  {
+                                                       "servers":  [
+                                                                       {
+                                                                           "url":  "/api/3001"
+                                                                       }
+                                                                   ],
+                                                       "requestBody":  {
+                                                                           "content":  {
+                                                                                           "application/json":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "type":  "object"
+                                                                                                                               }
+                                                                                                                }
+                                                                                       }
+                                                                       },
+                                                       "responses":  {
+                                                                         "401":  {
+                                                                                     "description":  "Unauthorized"
+                                                                                 },
+                                                                         "403":  {
+                                                                                     "description":  "Forbidden"
+                                                                                 },
+                                                                         "400":  {
+                                                                                     "description":  "Invalid request"
+                                                                                 },
+                                                                         "200":  {
+                                                                                     "description":  "Successful response"
+                                                                                 }
+                                                                     }
+                                                   }
+                                      },
+                  "/payment/reconcile":  {
+                                             "post":  {
+                                                          "servers":  [
+                                                                          {
+                                                                              "url":  "/api/3001"
+                                                                          }
+                                                                      ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "type":  "object"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          }
+                                                                          },
+                                                          "responses":  {
+                                                                            "401":  {
+                                                                                        "description":  "Unauthorized"
+                                                                                    },
+                                                                            "403":  {
+                                                                                        "description":  "Forbidden"
+                                                                                    },
+                                                                            "400":  {
+                                                                                        "description":  "Invalid request"
+                                                                                    },
+                                                                            "200":  {
+                                                                                        "description":  "Successful response"
+                                                                                    }
+                                                                        }
+                                                      }
+                                         },
+                  "/allocate/shifts":  {
+                                           "post":  {
+                                                        "servers":  [
+                                                                        {
+                                                                            "url":  "/api/3002"
+                                                                        }
+                                                                    ],
+                                                        "requestBody":  {
+                                                                            "content":  {
+                                                                                            "application/json":  {
+                                                                                                                     "schema":  {
+                                                                                                                                    "type":  "object"
+                                                                                                                                }
+                                                                                                                 }
+                                                                                        }
+                                                                        },
+                                                        "responses":  {
+                                                                          "401":  {
+                                                                                      "description":  "Unauthorized"
+                                                                                  },
+                                                                          "403":  {
+                                                                                      "description":  "Forbidden"
+                                                                                  },
+                                                                          "400":  {
+                                                                                      "description":  "Invalid request"
+                                                                                  },
+                                                                          "200":  {
+                                                                                      "description":  "Successful response"
+                                                                                  }
+                                                                      }
+                                                    }
+                                       },
+                  "/allocate/cancel":  {
+                                           "post":  {
+                                                        "servers":  [
+                                                                        {
+                                                                            "url":  "/api/3002"
+                                                                        }
+                                                                    ],
+                                                        "requestBody":  {
+                                                                            "content":  {
+                                                                                            "application/json":  {
+                                                                                                                     "schema":  {
+                                                                                                                                    "type":  "object"
+                                                                                                                                }
+                                                                                                                 }
+                                                                                        }
+                                                                        },
+                                                        "responses":  {
+                                                                          "401":  {
+                                                                                      "description":  "Unauthorized"
+                                                                                  },
+                                                                          "403":  {
+                                                                                      "description":  "Forbidden"
+                                                                                  },
+                                                                          "400":  {
+                                                                                      "description":  "Invalid request"
+                                                                                  },
+                                                                          "200":  {
+                                                                                      "description":  "Successful response"
+                                                                                  }
+                                                                      }
+                                                    }
+                                       },
+                  "/me/photo":  {
+                                    "post":  {
+                                                 "servers":  [
+                                                                 {
+                                                                     "url":  "/api/3002"
+                                                                 }
+                                                             ],
+                                                 "requestBody":  {
+                                                                     "content":  {
+                                                                                     "application/json":  {
+                                                                                                              "schema":  {
+                                                                                                                             "type":  "object"
+                                                                                                                         }
+                                                                                                          }
+                                                                                 }
+                                                                 },
+                                                 "responses":  {
+                                                                   "401":  {
+                                                                               "description":  "Unauthorized"
+                                                                           },
+                                                                   "403":  {
+                                                                               "description":  "Forbidden"
+                                                                           },
+                                                                   "400":  {
+                                                                               "description":  "Invalid request"
+                                                                           },
+                                                                   "200":  {
+                                                                               "description":  "Successful response"
+                                                                           }
+                                                               }
+                                             }
+                                },
+                  "/verify/{token}":  {
+                                          "get":  {
+                                                      "parameters":  [
+                                                                         {
+                                                                             "name":  "token",
+                                                                             "in":  "path",
+                                                                             "schema":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                             "required":  true
+                                                                         }
+                                                                     ],
+                                                      "servers":  [
+                                                                      {
+                                                                          "url":  "/api/3002"
+                                                                      }
+                                                                  ],
+                                                      "security":  [
+
+                                                                   ],
+                                                      "responses":  {
+                                                                        "401":  {
+                                                                                    "description":  "Unauthorized"
+                                                                                },
+                                                                        "403":  {
+                                                                                    "description":  "Forbidden"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Invalid request"
+                                                                                },
+                                                                        "200":  {
+                                                                                    "description":  "Successful response"
+                                                                                }
+                                                                    }
+                                                  }
+                                      },
+                  "/review/flag":  {
+                                       "post":  {
+                                                    "servers":  [
+                                                                    {
+                                                                        "url":  "/api/3003"
+                                                                    }
+                                                                ],
+                                                    "requestBody":  {
+                                                                        "content":  {
+                                                                                        "application/json":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "type":  "object"
+                                                                                                                            }
+                                                                                                             }
+                                                                                    }
+                                                                    },
+                                                    "responses":  {
+                                                                      "401":  {
+                                                                                  "description":  "Unauthorized"
+                                                                              },
+                                                                      "403":  {
+                                                                                  "description":  "Forbidden"
+                                                                              },
+                                                                      "400":  {
+                                                                                  "description":  "Invalid request"
+                                                                              },
+                                                                      "200":  {
+                                                                                  "description":  "Successful response"
+                                                                              }
+                                                                  }
+                                                }
+                                   },
+                  "/review/pending":  {
+                                          "get":  {
+                                                      "responses":  {
+                                                                        "401":  {
+                                                                                    "description":  "Unauthorized"
+                                                                                },
+                                                                        "403":  {
+                                                                                    "description":  "Forbidden"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Invalid request"
+                                                                                },
+                                                                        "200":  {
+                                                                                    "description":  "Successful response"
+                                                                                }
+                                                                    },
+                                                      "servers":  [
+                                                                      {
+                                                                          "url":  "/api/3003"
+                                                                      }
+                                                                  ]
+                                                  }
+                                      },
+                  "/review/resolve":  {
+                                          "post":  {
+                                                       "servers":  [
+                                                                       {
+                                                                           "url":  "/api/3003"
+                                                                       }
+                                                                   ],
+                                                       "requestBody":  {
+                                                                           "content":  {
+                                                                                           "application/json":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "type":  "object"
+                                                                                                                               }
+                                                                                                                }
+                                                                                       }
+                                                                       },
+                                                       "responses":  {
+                                                                         "401":  {
+                                                                                     "description":  "Unauthorized"
+                                                                                 },
+                                                                         "403":  {
+                                                                                     "description":  "Forbidden"
+                                                                                 },
+                                                                         "400":  {
+                                                                                     "description":  "Invalid request"
+                                                                                 },
+                                                                         "200":  {
+                                                                                     "description":  "Successful response"
+                                                                                 }
+                                                                     }
+                                                   }
+                                      },
+                  "/objections":  {
+                                      "post":  {
+                                                   "servers":  [
+                                                                   {
+                                                                       "url":  "/api/3003"
+                                                                   }
+                                                               ],
+                                                   "requestBody":  {
+                                                                       "content":  {
+                                                                                       "application/json":  {
+                                                                                                                "schema":  {
+                                                                                                                               "type":  "object"
+                                                                                                                           }
+                                                                                                            }
+                                                                                   }
+                                                                   },
+                                                   "responses":  {
+                                                                     "401":  {
+                                                                                 "description":  "Unauthorized"
+                                                                             },
+                                                                     "403":  {
+                                                                                 "description":  "Forbidden"
+                                                                             },
+                                                                     "400":  {
+                                                                                 "description":  "Invalid request"
+                                                                             },
+                                                                     "200":  {
+                                                                                 "description":  "Successful response"
+                                                                             }
+                                                                 }
+                                               }
+                                  },
+                  "/me/objections":  {
+                                         "get":  {
+                                                     "responses":  {
+                                                                       "401":  {
+                                                                                   "description":  "Unauthorized"
+                                                                               },
+                                                                       "403":  {
+                                                                                   "description":  "Forbidden"
+                                                                               },
+                                                                       "400":  {
+                                                                                   "description":  "Invalid request"
+                                                                               },
+                                                                       "200":  {
+                                                                                   "description":  "Successful response"
+                                                                               }
+                                                                   },
+                                                     "servers":  [
+                                                                     {
+                                                                         "url":  "/api/3003"
+                                                                     }
+                                                                 ]
+                                                 }
+                                     },
+                  "/objections/pending":  {
+                                              "get":  {
+                                                          "responses":  {
+                                                                            "401":  {
+                                                                                        "description":  "Unauthorized"
+                                                                                    },
+                                                                            "403":  {
+                                                                                        "description":  "Forbidden"
+                                                                                    },
+                                                                            "400":  {
+                                                                                        "description":  "Invalid request"
+                                                                                    },
+                                                                            "200":  {
+                                                                                        "description":  "Successful response"
+                                                                                    }
+                                                                        },
+                                                          "servers":  [
+                                                                          {
+                                                                              "url":  "/api/3003"
+                                                                          }
+                                                                      ]
+                                                      }
+                                          },
+                  "/objections/decide":  {
+                                             "post":  {
+                                                          "servers":  [
+                                                                          {
+                                                                              "url":  "/api/3003"
+                                                                          }
+                                                                      ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "type":  "object"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          }
+                                                                          },
+                                                          "responses":  {
+                                                                            "401":  {
+                                                                                        "description":  "Unauthorized"
+                                                                                    },
+                                                                            "403":  {
+                                                                                        "description":  "Forbidden"
+                                                                                    },
+                                                                            "400":  {
+                                                                                        "description":  "Invalid request"
+                                                                                    },
+                                                                            "200":  {
+                                                                                        "description":  "Successful response"
+                                                                                    }
+                                                                        }
+                                                      }
+                                         },
+                  "/me/changes/{oldVersion}/{newVersion}":  {
+                                                                "get":  {
+                                                                            "parameters":  [
+                                                                                               {
+                                                                                                   "name":  "oldVersion",
+                                                                                                   "in":  "path",
+                                                                                                   "schema":  {
+                                                                                                                  "type":  "string"
+                                                                                                              },
+                                                                                                   "required":  true
+                                                                                               },
+                                                                                               {
+                                                                                                   "name":  "newVersion",
+                                                                                                   "in":  "path",
+                                                                                                   "schema":  {
+                                                                                                                  "type":  "string"
+                                                                                                              },
+                                                                                                   "required":  true
+                                                                                               }
+                                                                                           ],
+                                                                            "servers":  [
+                                                                                            {
+                                                                                                "url":  "/api/3003"
+                                                                                            }
+                                                                                        ],
+                                                                            "responses":  {
+                                                                                              "401":  {
+                                                                                                          "description":  "Unauthorized"
+                                                                                                      },
+                                                                                              "403":  {
+                                                                                                          "description":  "Forbidden"
+                                                                                                      },
+                                                                                              "400":  {
+                                                                                                          "description":  "Invalid request"
+                                                                                                      },
+                                                                                              "200":  {
+                                                                                                          "description":  "Successful response"
+                                                                                                      }
+                                                                                          }
+                                                                        }
+                                                            },
+                  "/notifications/start":  {
+                                               "post":  {
+                                                            "servers":  [
+                                                                            {
+                                                                                "url":  "/api/3003"
+                                                                            }
+                                                                        ],
+                                                            "requestBody":  {
+                                                                                "content":  {
+                                                                                                "application/json":  {
+                                                                                                                         "schema":  {
+                                                                                                                                        "type":  "object"
+                                                                                                                                    }
+                                                                                                                     }
+                                                                                            }
+                                                                            },
+                                                            "responses":  {
+                                                                              "401":  {
+                                                                                          "description":  "Unauthorized"
+                                                                                      },
+                                                                              "403":  {
+                                                                                          "description":  "Forbidden"
+                                                                                      },
+                                                                              "400":  {
+                                                                                          "description":  "Invalid request"
+                                                                                      },
+                                                                              "200":  {
+                                                                                          "description":  "Successful response"
+                                                                                      }
+                                                                          }
+                                                        }
+                                           },
+                  "/notifications/status":  {
+                                                "get":  {
+                                                            "responses":  {
+                                                                              "401":  {
+                                                                                          "description":  "Unauthorized"
+                                                                                      },
+                                                                              "403":  {
+                                                                                          "description":  "Forbidden"
+                                                                                      },
+                                                                              "400":  {
+                                                                                          "description":  "Invalid request"
+                                                                                      },
+                                                                              "200":  {
+                                                                                          "description":  "Successful response"
+                                                                                      }
+                                                                          },
+                                                            "servers":  [
+                                                                            {
+                                                                                "url":  "/api/3003"
+                                                                            }
+                                                                        ]
+                                                        }
+                                            },
+                  "/notifications/departments":  {
+                                                     "post":  {
+                                                                  "servers":  [
+                                                                                  {
+                                                                                      "url":  "/api/3003"
+                                                                                  }
+                                                                              ],
+                                                                  "requestBody":  {
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "type":  "object"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  }
+                                                                                  },
+                                                                  "responses":  {
+                                                                                    "401":  {
+                                                                                                "description":  "Unauthorized"
+                                                                                            },
+                                                                                    "403":  {
+                                                                                                "description":  "Forbidden"
+                                                                                            },
+                                                                                    "400":  {
+                                                                                                "description":  "Invalid request"
+                                                                                            },
+                                                                                    "200":  {
+                                                                                                "description":  "Successful response"
+                                                                                            }
+                                                                                }
+                                                              }
+                                                 },
+                  "/attendance/sync":  {
+                                           "post":  {
+                                                        "servers":  [
+                                                                        {
+                                                                            "url":  "/api/3003"
+                                                                        }
+                                                                    ],
+                                                        "requestBody":  {
+                                                                            "content":  {
+                                                                                            "application/json":  {
+                                                                                                                     "schema":  {
+                                                                                                                                    "type":  "object"
+                                                                                                                                }
+                                                                                                                 }
+                                                                                        }
+                                                                        },
+                                                        "responses":  {
+                                                                          "401":  {
+                                                                                      "description":  "Unauthorized"
+                                                                                  },
+                                                                          "403":  {
+                                                                                      "description":  "Forbidden"
+                                                                                  },
+                                                                          "400":  {
+                                                                                      "description":  "Invalid request"
+                                                                                  },
+                                                                          "200":  {
+                                                                                      "description":  "Successful response"
+                                                                                  }
+                                                                      }
+                                                    }
+                                       },
+                  "/attendance/conflicts":  {
+                                                "get":  {
+                                                            "responses":  {
+                                                                              "401":  {
+                                                                                          "description":  "Unauthorized"
+                                                                                      },
+                                                                              "403":  {
+                                                                                          "description":  "Forbidden"
+                                                                                      },
+                                                                              "400":  {
+                                                                                          "description":  "Invalid request"
+                                                                                      },
+                                                                              "200":  {
+                                                                                          "description":  "Successful response"
+                                                                                      }
+                                                                          },
+                                                            "servers":  [
+                                                                            {
+                                                                                "url":  "/api/3003"
+                                                                            }
+                                                                        ]
+                                                        }
+                                            },
+                  "/attendance/status":  {
+                                             "get":  {
+                                                         "responses":  {
+                                                                           "401":  {
+                                                                                       "description":  "Unauthorized"
+                                                                                   },
+                                                                           "403":  {
+                                                                                       "description":  "Forbidden"
+                                                                                   },
+                                                                           "400":  {
+                                                                                       "description":  "Invalid request"
+                                                                                   },
+                                                                           "200":  {
+                                                                                       "description":  "Successful response"
+                                                                                   }
+                                                                       },
+                                                         "servers":  [
+                                                                         {
+                                                                             "url":  "/api/3003"
+                                                                         }
+                                                                     ]
+                                                     }
+                                         },
+                  "/events/history":  {
+                                          "get":  {
+                                                      "responses":  {
+                                                                        "401":  {
+                                                                                    "description":  "Unauthorized"
+                                                                                },
+                                                                        "403":  {
+                                                                                    "description":  "Forbidden"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Invalid request"
+                                                                                },
+                                                                        "200":  {
+                                                                                    "description":  "Successful response"
+                                                                                }
+                                                                    },
+                                                      "servers":  [
+                                                                      {
+                                                                          "url":  "/api/3003"
+                                                                      }
+                                                                  ]
+                                                  }
+                                      },
+                  "/merit/rebuild":  {
+                                         "post":  {
+                                                      "servers":  [
+                                                                      {
+                                                                          "url":  "/api/3003"
+                                                                      }
+                                                                  ],
+                                                      "requestBody":  {
+                                                                          "content":  {
+                                                                                          "application/json":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "type":  "object"
+                                                                                                                              }
+                                                                                                               }
+                                                                                      }
+                                                                      },
+                                                      "responses":  {
+                                                                        "401":  {
+                                                                                    "description":  "Unauthorized"
+                                                                                },
+                                                                        "403":  {
+                                                                                    "description":  "Forbidden"
+                                                                                },
+                                                                        "400":  {
+                                                                                    "description":  "Invalid request"
+                                                                                },
+                                                                        "200":  {
+                                                                                    "description":  "Successful response"
+                                                                                }
+                                                                    }
+                                                  }
+                                     },
+                  "/me/fast-result/{version}":  {
+                                                    "get":  {
+                                                                "parameters":  [
+                                                                                   {
+                                                                                       "name":  "version",
+                                                                                       "in":  "path",
+                                                                                       "schema":  {
+                                                                                                      "type":  "string"
+                                                                                                  },
+                                                                                       "required":  true
+                                                                                   }
+                                                                               ],
+                                                                "servers":  [
+                                                                                {
+                                                                                    "url":  "/api/3003"
+                                                                                }
+                                                                            ],
+                                                                "responses":  {
+                                                                                  "401":  {
+                                                                                              "description":  "Unauthorized"
+                                                                                          },
+                                                                                  "403":  {
+                                                                                              "description":  "Forbidden"
+                                                                                          },
+                                                                                  "400":  {
+                                                                                              "description":  "Invalid request"
+                                                                                          },
+                                                                                  "200":  {
+                                                                                              "description":  "Successful response"
+                                                                                          }
+                                                                              }
+                                                            }
+                                                },
+                  "/results/rebuild-index":  {
+                                                 "post":  {
+                                                              "servers":  [
+                                                                              {
+                                                                                  "url":  "/api/3003"
+                                                                              }
+                                                                          ],
+                                                              "requestBody":  {
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "type":  "object"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              }
+                                                                              },
+                                                              "responses":  {
+                                                                                "401":  {
+                                                                                            "description":  "Unauthorized"
+                                                                                        },
+                                                                                "403":  {
+                                                                                            "description":  "Forbidden"
+                                                                                        },
+                                                                                "400":  {
+                                                                                            "description":  "Invalid request"
+                                                                                        },
+                                                                                "200":  {
+                                                                                            "description":  "Successful response"
+                                                                                        }
+                                                                            }
+                                                          }
+                                             },
+                  "/hub/upload":  {
+                                      "post":  {
+                                                   "servers":  [
+                                                                   {
+                                                                       "url":  "/api/3004"
+                                                                   }
+                                                               ],
+                                                   "requestBody":  {
+                                                                       "content":  {
+                                                                                       "application/json":  {
+                                                                                                                "schema":  {
+                                                                                                                               "type":  "object"
+                                                                                                                           }
+                                                                                                            }
+                                                                                   }
+                                                                   },
+                                                   "responses":  {
+                                                                     "401":  {
+                                                                                 "description":  "Unauthorized"
+                                                                             },
+                                                                     "403":  {
+                                                                                 "description":  "Forbidden"
+                                                                             },
+                                                                     "400":  {
+                                                                                 "description":  "Invalid request"
+                                                                             },
+                                                                     "200":  {
+                                                                                 "description":  "Successful response"
+                                                                             }
+                                                                 }
+                                               }
+                                  },
+                  "/notify/department":  {
+                                             "post":  {
+                                                          "servers":  [
+                                                                          {
+                                                                              "url":  "/api/3004"
+                                                                          }
+                                                                      ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "type":  "object"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          }
+                                                                          },
+                                                          "responses":  {
+                                                                            "401":  {
+                                                                                        "description":  "Unauthorized"
+                                                                                    },
+                                                                            "403":  {
+                                                                                        "description":  "Forbidden"
+                                                                                    },
+                                                                            "400":  {
+                                                                                        "description":  "Invalid request"
+                                                                                    },
+                                                                            "200":  {
+                                                                                        "description":  "Successful response"
+                                                                                    }
+                                                                        }
+                                                      }
+                                         },
+                  "/payment/advance-clock":  {
+                                                 "post":  {
+                                                              "servers":  [
+                                                                              {
+                                                                                  "url":  "/api/3004"
+                                                                              }
+                                                                          ],
+                                                              "requestBody":  {
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "type":  "object"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              }
+                                                                              },
+                                                              "responses":  {
+                                                                                "401":  {
+                                                                                            "description":  "Unauthorized"
+                                                                                        },
+                                                                                "403":  {
+                                                                                            "description":  "Forbidden"
+                                                                                        },
+                                                                                "400":  {
+                                                                                            "description":  "Invalid request"
+                                                                                        },
+                                                                                "200":  {
+                                                                                            "description":  "Successful response"
+                                                                                        }
+                                                                            }
+                                                          }
+                                             }
               },
     "components":  {
                        "securitySchemes":  {

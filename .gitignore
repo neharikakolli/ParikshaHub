@@ -6,4 +6,19 @@ node_modules/
 dist/
 coverage/
 *.log
-.DS_Store
+.DS_Store# Local reports and source exports
+Final-Test-Results.txt
+ParikshaHub-Code.txt
+*FRONTEND INTEGRATION UPDATED*
+ParikshaHub-Code*.txt
+# Local exports and private assessment material
+ParikshaHub-Code*.txt
+ParikshaHub-Latest-Code*.txt
+Remaining-Code*.txt
+Final-Test-Results*.txt
+*.bak
+.env
+.env.*
+!.env.example
+node_modules/
+*.log

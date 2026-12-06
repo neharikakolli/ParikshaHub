@@ -1,4 +1,4 @@
-﻿export function registerAttendanceRoutes(
+export function registerAttendanceRoutes(
     route: any,
     pool: any
 ) {
@@ -39,6 +39,7 @@
                     duplicates++;
                     continue;
                 }
+                await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [event.candidateId]);
                 const updated = await c.query(`
                     INSERT INTO scoring.attendance
                     (candidate_id,centre,shift,status,sequence,recorded_at)
@@ -63,6 +64,11 @@
                 ]);
                 if (updated.rowCount) {
                     accepted++;
+                    if (event.status === 'absent') {
+                        await c.query('DELETE FROM scoring.marks WHERE id=$1', [event.candidateId]);
+                    } else {
+                        await c.query(`INSERT INTO scoring.outbox(id,payload) SELECT md5(k.version || ':' || s.id || ':' || $2::text), jsonb_build_object('id',s.id,'version',k.version) FROM scoring.keys k CROSS JOIN scoring.sheets s WHERE s.id=$1 ON CONFLICT DO NOTHING`, [event.candidateId,event.sequence]);
+                    }
                 } else {
                     outdated++;
                 }

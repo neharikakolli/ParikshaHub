@@ -1,4 +1,4 @@
-﻿export function selectShiftKey(data: any, shift: string) {
+export function selectShiftKey(data: any, shift: string) {
     // Support existing answer key format
     if (Array.isArray(data)) {
         return data;
@@ -17,9 +17,9 @@ export function registerRevisionRoutes(route: any, q: any) {
         }
         const { oldVersion, newVersion } = r.params;
         const result = await q(`
-            SELECT version, data
-            FROM scoring.publications
-            WHERE version IN ($1,$2) AND release_at <= NOW()
+            SELECT p.version, p.data, p.reason, a.revision
+            FROM scoring.publications p LEFT JOIN scoring.publication_audit a ON a.version=p.version
+            WHERE p.version IN ($1,$2) AND release_at <= NOW()
         `, [oldVersion, newVersion]);
         const oldPublication = result.rows.find(
             (x: any) => x.version === oldVersion
@@ -39,6 +39,17 @@ export function registerRevisionRoutes(route: any, q: any) {
         return {
             oldVersion,
             newVersion,
+            previousRank: before.rank ?? null,
+            revisedRank: after.rank ?? null,
+            rankImprovement:
+                before.rank != null && after.rank != null
+                ? Number(before.rank) - Number(after.rank)
+                : null,
+            previousWrongAnswers: before.wrong,
+            revisedWrongAnswers: after.wrong,
+            correctionReason: newPublication.reason,
+            revision: newPublication.revision ?? null,
+            previousRevision: oldPublication.revision ?? null,
             previousRaw: Number(before.raw),
             revisedRaw: Number(after.raw),
             previousNormalized: before.normalized,

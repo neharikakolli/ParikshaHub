@@ -2,25 +2,37 @@
 ## Admit Card Queue
 Queue: cards
 Producer: Allocation Service
-Consumer: Admit Card Worker
-Payload: {id, centre}
+Consumer: Card Worker
+Payload: {id, centre, shift, revision, priority}
+Older payloads may omit additional fields.
+Workers check the current seat revision.
 Generated PDFs are stored in SeaweedFS.
 ## Scoring Queue
 Queue: scores
 Producer: Scoring Service
-Consumer: Scoring Worker
-Payload: {id, version}
+Consumer: Score Worker
+Legacy payload: {id, version}
+A newer event decoder is implemented.
+Mixed-version delivery requires further verification.
+## Result Publication
+ResultsPublished snapshots are stored in event history.
+An indexed read model supports independent result lookup.
+Snapshot recovery is supported.
+## Department Notifications
+Department notifications use signed payloads.
+Delivery is simulated and manually triggered.
 ## Reliability
 - Transactional outbox.
-- Deterministic SHA256 job identifiers.
+- Deterministic job identifiers.
 - Outbox polling every second.
-- Eight job attempts with exponential backoff.
+- Eight attempts with exponential backoff.
 - Persistent Redis storage.
 - Idempotent database writes.
 - BullMQ stalled-job recovery.
+- Failed-job inspection and retry endpoints.
+- Priority support for photo updates.
 ## Verification
-Worker interruption and recovery successfully tested.
-All 20 admit cards generated after worker restart.
+Mandatory scenario runner: 5/5 passed.
+Earlier worker interruption experiment: 20/20 cards completed.
 ## Limitations
-Dedicated dead-letter queues, event schema versioning
-and complete cross-service domain events are not implemented.
+Dedicated dead-letter queues, complete domain event isolation, durable department retries and full event replay remain incomplete.

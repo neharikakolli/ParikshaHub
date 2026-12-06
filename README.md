@@ -1,4 +1,4 @@
-# ParikshaHub
+﻿# ParikshaHub
 
 A distributed examination management platform designed to support candidate registration, payment simulation, examination centre allocation, admit card generation, answer sheet processing, scoring and result publication.
 
@@ -77,7 +77,7 @@ docker compose exec application npm run scenario -- 10
 | Admit card worker interruption and recovery | Passed |
 | Resumable and deduplicated uploads | Passed |
 | Revised answer key and rescoring | Passed |
-| Unit tests | 3/3 passed |
+| Unit tests | Latest test command passed (exit code 0) |
 
 Scenario 4 was verified by detecting an active job, terminating the cards worker, restarting it and confirming completion of all 20 admit cards.
 
@@ -112,4 +112,41 @@ This project is a functional prototype. Payment processing is simulated, allocat
 
 ## Deployment
 
-Public deployment and demonstration video links will be added after final verification.
+Not deployed. Local execution is permitted by the updated assessment instructions. Walkthrough video link pending.## Latest Verification - 6 December 2026
+- Mandatory scenarios: 5/5 passed.
+- Unit and randomized test command: exit code 0.
+- API health checks: 5/5 passed.
+- Independent result lookup: 100/100 successful.
+- Failed requests: 0.
+- Elapsed time: 337 ms.
+- P95 latency: 294 ms.
+- Throughput: 296.74 requests per second.
+- Result lookup succeeded while the scoring worker was stopped.
+See docs/solution.md for scenario coverage and limitations.
+## Verification
+    .\verify.ps1
+See docs/solution.md for measured results and known limitations.
+The application runs locally at:
+    http://localhost:5173
+Live deployment is not required under the updated assessment instructions.
+## Verification commands
+Run from the repository root using Windows PowerShell.
+Start the platform:
+    .\start.ps1
+Run the combined verification suite:
+    .\verify.ps1 -Project parikshahub-new
+Run worker outage recovery independently:
+    .\recovery-test.ps1 -Project parikshahub-new
+Use the actual Compose project name if it differs.
+The verification suite creates synthetic records and may
+replace demo seat allocations. Run it only against an
+isolated local demo environment.
+The result load fixture creates its own temporary test
+candidate and read-model record.
+See docs/solution.md for measured results and limitations,
+docs/operations.md for operational guidance,
+docs/events.md for event contracts, and docs/openapi.yaml
+for the API catalogue.
+Deployment is not required under the updated assessment
+instructions. The application runs locally at:
+http://localhost:5173

@@ -1,4 +1,4 @@
-﻿import { registerRecoveryRoutes, registerReadModelRoutes } from './recovery-routes.js';
+import { registerRecoveryRoutes, registerReadModelRoutes } from './recovery-routes.js';
 import { decodeScoreEvent, registerEventRoutes } from './event-routes.js';
 import { registerAttendanceRoutes } from './attendance-routes.js';
 import { registerNotificationRoutes } from './notification-routes.js';
@@ -95,6 +95,29 @@ async function put(key: string, body: any) {
 // EXPRESS APPLICATION
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+    const supplied = req.get('X-Correlation-ID');
+    const correlationId =
+        supplied && /^[a-zA-Z0-9_-]{1,100}$/.test(supplied)
+        ? supplied
+        : globalThis.crypto.randomUUID();
+    res.setHeader('X-Correlation-ID', correlationId);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    const started = Date.now();
+    res.on('finish', () => {
+        console.log(JSON.stringify({
+            event: 'HttpRequestCompleted',
+            correlationId,
+            method: req.method,
+            status: res.statusCode,
+            durationMs: Date.now() - started
+        }));
+    });
+    next();
+});
 
 app.use(express.json({
   limit: '20mb'
@@ -206,6 +229,7 @@ if (
         (req.path === '/me/objections' && req.method === 'GET')
     )
 ) return next();
+if (role === 'allocation' && req.path === '/me/card-status' && req.method === 'GET') return next();
 if (role === 'allocation' && req.path === '/me/photo' && req.method === 'POST') return next();
 
       if (
@@ -440,6 +464,10 @@ registerRecoveryRoutes(route, cards);
   registerAllocationRoutes(route, pool);
 registerPhotoRoutes(route, pool);
 
+  route('get', '/me/card-status', async (r:any) => {
+    const result = await q(`SELECT s.revision, c.object_key FROM allocation.seats s LEFT JOIN allocation.cards c ON c.id=s.id AND c.revision=s.revision WHERE s.id=$1`, [r.user.id]);
+    return {status: !result.rowCount ? 'unallocated' : result.rows[0].object_key ? 'ready' : 'pending'};
+  });
   // DOWNLOAD ADMIT CARD
 
   app.get('/me/admit-card', async (req, res) => {
@@ -531,17 +559,21 @@ registerPhotoRoutes(route, pool);
         if (!x.centre) continue;
 
         await c.query(`
-          INSERT INTO allocation.seats
-          VALUES ($1, $2)
+          INSERT INTO allocation.seats(id,centre,revision) VALUES ($1,$2,nextval('allocation.card_revision'))
         `, [x.id, x.centre]);
+        const revision = Number(
+          (await c.query(
+            'SELECT revision FROM allocation.seats WHERE id=$1',
+            [x.id]
+          )).rows[0].revision
+        );
 
         await c.query(`
           INSERT INTO allocation.outbox(id, payload)
           VALUES ($1, $2)
           ON CONFLICT DO NOTHING
         `, [
-          hash(JSON.stringify(x)),
-          x
+          hash(JSON.stringify([x.id,revision])), {...x,revision}
         ]);
       }
 
@@ -645,6 +677,19 @@ registerReviewRoutes(route, pool, put, hash);
     }
 
     const answers = rows.flatMap(x => x.data);
+    if (
+      answers.length === 0 ||
+      answers.length > 150 ||
+      answers.some(a => !['A','B','C','D',null].includes(a))
+    ) {
+      await q(`
+        INSERT INTO scoring.manual_review
+        (id,shift,reason)
+        VALUES($1,$2,$3)
+        ON CONFLICT(id) DO NOTHING
+      `,[id,shift,'Corrupt answer sheet']);
+      console.warn(JSON.stringify({event:'ManualReviewRequired',sheetId:id,shift})); return {ok:false,status:'manual_review'};
+    }
 
     const key = `sheets/${hash(id)}.json`;
 
@@ -653,16 +698,22 @@ registerReviewRoutes(route, pool, put, hash);
       JSON.stringify(answers)
     );
 
-    await q(`
-      INSERT INTO scoring.sheets
-      VALUES ($1, $2, $3, $4)
-      ON CONFLICT DO NOTHING
-    `, [
-      id,
-      shift,
-      key,
-      JSON.stringify(answers)
-    ]);
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('LOCK TABLE scoring.keys IN SHARE MODE');
+      await c.query(`INSERT INTO scoring.sheets VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,[id,shift,key,JSON.stringify(answers)]);
+      const keys = await c.query('SELECT version FROM scoring.keys');
+      for (const k of keys.rows) {
+        await c.query(`INSERT INTO scoring.outbox(id,payload) VALUES($1,$2) ON CONFLICT DO NOTHING`,[hash(k.version+id),{schemaVersion:2,payload:{candidateId:id,keyVersion:k.version}}]);
+      }
+      await c.query('COMMIT');
+    } catch(e) {
+      await c.query('ROLLBACK');
+      throw e;
+    } finally {
+      c.release();
+    }
 
     return { ok: true };
   });
@@ -796,6 +847,17 @@ if (Number(pendingReviews.rows[0].count) > 0) {
         throw Error('Scoring is not complete');
       }
 
+      const conflicts = await client.query(`
+        SELECT s.id
+        FROM scoring.sheets s
+        JOIN scoring.attendance a
+        ON a.candidate_id=s.id
+        WHERE a.status='absent'
+        LIMIT 1
+      `);
+      if (conflicts.rowCount) {
+        throw Error('Resolve attendance conflicts before publication');
+      }
       const results = rankResults(normalize(rows));
 const releaseAt = new Date(
     req.body.releaseAt ?? Date.now()
@@ -809,6 +871,90 @@ if (!Number.isFinite(releaseAt.getTime())) {
         ON CONFLICT DO NOTHING
       `, [version, JSON.stringify(results), releaseAt.toISOString(), req.body.reason || "Initial publication"]);
 
+      await client.query(
+          'LOCK TABLE scoring.publication_audit IN EXCLUSIVE MODE'
+      );
+      const previousAudit = await client.query(`
+          SELECT version,revision
+          FROM scoring.publication_audit
+          ORDER BY revision DESC LIMIT 1
+      `);
+      const previousVersion =
+          previousAudit.rows[0]?.version ?? null;
+      const revision =
+          Number(previousAudit.rows[0]?.revision ?? 0) + 1;
+      const calculateStats = (values: number[]) => {
+          const mean =
+              values.reduce((a,b) => a+b,0) / values.length;
+          const sd = Math.sqrt(
+              values.reduce(
+                  (a,b) => a+(b-mean)**2,0
+              ) / values.length
+          );
+          return { count: values.length, mean, sd };
+      };
+      const grouped = new Map<string,number[]>();
+      for (const row of rows) {
+          const shift = String(row.shift);
+          if (!grouped.has(shift)) {
+              grouped.set(shift,[]);
+          }
+          grouped.get(shift)!.push(Number(row.raw));
+      }
+      const normalization = {
+          formulaVersion: 1,
+          zeroVariancePolicy: 'overall-mean',
+          overall: calculateStats(
+              rows.map(r => Number(r.raw))
+          ),
+          shifts: Object.fromEntries(
+              [...grouped.entries()].map(
+                  ([shift,values]) =>
+                      [shift,calculateStats(values)]
+              )
+          )
+      };
+      await client.query(`
+          INSERT INTO scoring.publication_audit
+          (version,revision,previous_version,reason,normalization)
+          VALUES($1,$2,$3,$4,$5)
+          ON CONFLICT(version) DO NOTHING
+      `, [
+          version,
+          revision,
+          previousVersion,
+          req.body.reason || 'Initial publication',
+          JSON.stringify(normalization)
+      ]);
+      await client.query(`
+          INSERT INTO scoring.mark_trace
+          (
+              version,candidate_id,sheet_object_key,
+              key_version,shift,raw,wrong,normalized,
+              merit_rank,previous_rank
+          )
+          SELECT
+              $1,
+              r->>'id',
+              s.object_key,
+              $1,
+              r->>'shift',
+              (r->>'raw')::numeric,
+              (r->>'wrong')::integer,
+              (r->>'normalized')::numeric,
+              (r->>'rank')::integer,
+              old.merit_rank
+          FROM jsonb_array_elements($2::jsonb) r
+          LEFT JOIN scoring.sheets s ON s.id=r->>'id'
+          LEFT JOIN scoring.mark_trace old
+              ON old.version=$3
+              AND old.candidate_id=r->>'id'
+          ON CONFLICT DO NOTHING
+      `, [
+          version,
+          JSON.stringify(results),
+          previousVersion
+      ]);
       if (!saved.rowCount) {
         throw Error('Results already published');
       }
@@ -872,7 +1018,7 @@ await client.query(`
 
       const result = await q(`
         SELECT * FROM scoring.publications
-        WHERE version=$1
+        WHERE version=$1 AND release_at <= NOW()
       `, [req.params.version]);
 
       if (!result.rowCount) {
@@ -917,7 +1063,7 @@ if (
       const rows = (
         await q(`
           SELECT * FROM ${role}.outbox
-          WHERE NOT sent LIMIT 100
+          WHERE NOT sent ORDER BY COALESCE((payload->>'priority')::int,10) LIMIT 100
         `)
       ).rows;
 
@@ -1063,9 +1209,19 @@ if (role === 'scores') {
         )
       ).rows[0];
 
+      if (!sheet || !key) throw Error('Missing sheet or key');
+      const client = await pool.connect();
+      try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [id]);
+      const attendance = await client.query('SELECT status FROM scoring.attendance WHERE candidate_id=$1', [id]);
+      if (attendance.rows[0]?.status === 'absent') {
+        await client.query('COMMIT');
+        return;
+      }
       const result = score(sheet.answers, selectShiftKey(key.data, sheet.shift));
 
-      await q(`
+      await client.query(`
         INSERT INTO scoring.marks
         VALUES ($1, $2, $3, $4, $5)
         ON CONFLICT DO NOTHING
@@ -1076,6 +1232,8 @@ if (role === 'scores') {
         result.raw,
         result.wrong
       ]);
+      await client.query('COMMIT');
+      } catch(e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
 
     },
     {
@@ -1110,22 +1268,3 @@ route('post', '/sms', async () => ({
 app.listen(3000, () => {
   console.log(`${role} ready`);
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

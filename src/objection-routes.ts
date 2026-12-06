@@ -1,4 +1,4 @@
-﻿import { randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 export function registerObjectionRoutes(route: any, pool: any) {
     route('post', '/objections', async (r: any) => {
         if (r.user?.role !== 'candidate') {
@@ -22,7 +22,10 @@ export function registerObjectionRoutes(route: any, pool: any) {
         if (!key.rowCount) {
             throw Error('Answer key not found');
         }
-        await pool.query(`
+        const c = await pool.connect();
+        try {
+        await c.query('BEGIN');
+        await c.query(`
             INSERT INTO scoring.objections
             (id,candidate_id,key_version,question,reason)
             VALUES($1,$2,$3,$4,$5)
@@ -35,13 +38,23 @@ export function registerObjectionRoutes(route: any, pool: any) {
             question,
             reason
         ]);
-        const result = await pool.query(`
+        const result = await c.query(`
             SELECT * FROM scoring.objections
             WHERE candidate_id=$1
             AND key_version=$2
             AND question=$3
         `, [r.user.id, version, question]);
-        return result.rows[0];
+        const objection = result.rows[0];
+        await c.query(`
+            INSERT INTO scoring.objection_payments
+            (objection_id,amount,status)
+            VALUES($1,100,'paid')
+            ON CONFLICT(objection_id) DO NOTHING
+        `, [objection.id]);
+        const payment = await c.query('SELECT status FROM scoring.objection_payments WHERE objection_id=$1', [objection.id]);
+        await c.query('COMMIT');
+        return {...objection, paymentStatus: payment.rows[0].status};
+        } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     });
     route('get', '/me/objections', async (r: any) => {
         if (r.user?.role !== 'candidate') {
@@ -100,7 +113,19 @@ export function registerObjectionRoutes(route: any, pool: any) {
                 UPDATE scoring.objections
                 SET status=$2 WHERE id=$1
             `, [id, decision]);
+            const payment = await c.query(`
+                SELECT * FROM scoring.objection_payments
+                WHERE objection_id=$1 FOR UPDATE
+            `, [id]);
+            if (!payment.rowCount) {
+                throw Error('Objection payment required');
+            }
             if (upheld) {
+                await c.query(`
+                    UPDATE scoring.objection_payments
+                    SET status='refunded'
+                    WHERE objection_id=$1
+                `, [id]);
                 await c.query(`
                     INSERT INTO scoring.refunds
                     (objection_id,amount)

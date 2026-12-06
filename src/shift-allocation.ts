@@ -1,4 +1,4 @@
-﻿export function allocateShifts(
+export function allocateShifts(
     candidates: any[],
     centres: any[],
     shifts = ['1', '2', '3']
@@ -121,6 +121,6 @@ export function reallocateCancelled(
     return {
         unaffected,
         replacements,
-        unassigned: pending.map(c => c.id)
+        unassigned: [...pending.map(c => c.id), ...[...affectedIds].filter(id => !affected.some(c => c.id === id))]
     };
 }

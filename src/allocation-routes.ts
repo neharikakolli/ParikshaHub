@@ -1,4 +1,4 @@
-﻿import { allocateShifts, reallocateCancelled } from './shift-allocation.js';
+import { allocateShifts, reallocateCancelled } from './shift-allocation.js';
 export function registerAllocationRoutes(route: any, pool: any) {
     async function transaction(fn: any) {
         const c = await pool.connect();
@@ -114,7 +114,18 @@ export function registerAllocationRoutes(route: any, pool: any) {
                 SET cancelled=true WHERE id=$1
             `, [cancelledCentre]);
             for (const seat of result.replacements) {
-                await saveSeat(c, seat);
+                const saved = await saveSeat(c, seat);
+                const version = `centre-change-${saved.revision}`;
+                await c.query(`
+                    INSERT INTO scoring.notifications
+                    (id,candidate_id,version,channel)
+                    VALUES($1,$2,$3,'sms')
+                    ON CONFLICT DO NOTHING
+                `, [
+                    `${version}-${seat.id}-sms`,
+                    seat.id,
+                    version
+                ]);
             }
             return result;
         });
