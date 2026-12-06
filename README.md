@@ -1,4 +1,4 @@
-﻿# ParikshaHub
+# ParikshaHub
 
 A distributed examination management platform designed to support candidate registration, payment simulation, examination centre allocation, admit card generation, answer sheet processing, scoring and result publication.
 
@@ -21,7 +21,7 @@ The platform consists of three core backend services:
 - Allocation Service
 - Scoring Service
 
-It also includes two background workers, an external service simulator and a React frontend.
+It also includes an independent results service, allocation, scanning, card, scoring and notification workers, a domain event dispatcher, an external service simulator and a React frontend.
 
 ## Getting Started
 
@@ -112,7 +112,9 @@ This project is a functional prototype. Payment processing is simulated, allocat
 
 ## Deployment
 
-Not deployed. Local execution is permitted by the updated assessment instructions. Walkthrough video link pending.## Latest Verification - 6 December 2026
+Not deployed. Local execution is permitted by the updated assessment instructions. Walkthrough video link pending.
+
+## Latest Verification - 6 December 2026
 - Mandatory scenarios: 5/5 passed.
 - Unit and randomized test command: exit code 0.
 - API health checks: 5/5 passed.
@@ -158,6 +160,16 @@ http://localhost:5173
 - Admit card load test: 100/100 successful requests.
 - Total elapsed time: 1029 ms.
 - P95 latency: 886 ms.
-- Scenario 13 remains unresolved.
+- Scenario 13 passed in the latest targeted verification. A complete combined regression rerun remains pending.
 - Deployment: local Docker Compose, as permitted by the updated assessment instructions.
 See docs/solution.md for limitations.
+
+
+## Latest targeted verification
+
+- Scenario 13: Passed.
+- OMR image upload and card reconstruction: Passed.
+- QR verification: Passed.
+- Database invariant checks: 8/8 passed.
+- API health checks: 5/5 passed.
+- Frontend build: Passed.
