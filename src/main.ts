@@ -1,3 +1,4 @@
+import { withTrace, traceId, traceLog } from './trace-context.js';
 import {registerClockRoutes} from './system-clock.js';
 import {registerCardRebuild} from './card-rebuild.js';
 import { registerPublicationConsumer } from './publication-consumer.js';
@@ -124,7 +125,7 @@ app.use((req, res, next) => {
             durationMs: Date.now() - started
         }));
     });
-    next();
+    withTrace(correlationId, () => next());
 });
 
 app.use(express.json({
@@ -1098,7 +1099,7 @@ if(pending>=OUTBOX_MAX_PENDING){
 
         await queue.add(
           role,
-          row.payload,
+          { ...row.payload, correlationId: row.payload.correlationId || row.id },
           {
             jobId: row.id,
 priority: row.payload.priority ?? 10,
@@ -1131,6 +1132,14 @@ if (role === 'cards') {
   new Worker(
     'cards',
     async job => {
+      const correlationId = job.data.correlationId || String(job.id);
+      console.log(JSON.stringify({
+          event: 'WorkerJobStarted',
+          queue: job.queueName,
+          jobId: job.id,
+          correlationId,
+          attempt: job.attemptsMade + 1
+      }));
 
 const { id, centre } = job.data;
 const revision = job.data.revision ?? 1;
@@ -1219,6 +1228,14 @@ if (role === 'scores') {
   new Worker(
     'scores',
     async job => {
+      const correlationId = job.data.correlationId || String(job.id);
+      console.log(JSON.stringify({
+          event: 'WorkerJobStarted',
+          queue: job.queueName,
+          jobId: job.id,
+          correlationId,
+          attempt: job.attemptsMade + 1
+      }));
 
       const { id, version } = decodeScoreEvent(job.data);
 

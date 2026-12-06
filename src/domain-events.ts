@@ -57,7 +57,7 @@ async function initialize(){
                 JSON.stringify(payload)
             ]);
             console.log(JSON.stringify({
-                event:'DomainEventConsumed',
+                event:'DomainEventConsumed', correlationId: job.data.correlationId || job.data.event_id,
                 eventId:event.event_id,
                 eventType:event.event_type
             }));
@@ -113,7 +113,7 @@ let running=false;
                 for(const event of rows.rows){
                     await queue.add(
                         event.event_type,
-                        event,
+                        { ...event, correlationId: event.correlationId || event.payload?.correlationId || event.event_id },
                         {
                             jobId:event.event_id,
                             attempts:8,
