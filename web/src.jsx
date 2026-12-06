@@ -873,7 +873,7 @@ function App() {
         </div>
 
         <footer>
-          ParikshaHub Â· Examination Management Platform
+          ParikshaHub · Examination Management Platform
         </footer>
 
       </main>
