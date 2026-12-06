@@ -54,3 +54,11 @@ After restoring the simulator, all 40 department notifications
 were delivered, with 40 recorded retry attempts.
 This verifies recovery from a temporary department endpoint outage
 in the local demonstration environment.
+## Latest measured performance
+- Concurrent admit card requests: 100.
+- Successful requests: 100.
+- Failed requests: 0.
+- Elapsed time: 1029 ms.
+- P95 latency: 886 ms.
+- Local infrastructure hosting expenditure: zero.
+- Production infrastructure cost has not been validated.

@@ -150,3 +150,14 @@ for the API catalogue.
 Deployment is not required under the updated assessment
 instructions. The application runs locally at:
 http://localhost:5173
+## Final verification — 6 December 2026
+- Unit tests: 14/14 passed.
+- Advanced integration scenarios: 11/12 passed.
+- All 15 runtime containers running.
+- PostgreSQL and Redis healthy.
+- Admit card load test: 100/100 successful requests.
+- Total elapsed time: 1029 ms.
+- P95 latency: 886 ms.
+- Scenario 13 remains unresolved.
+- Deployment: local Docker Compose, as permitted by the updated assessment instructions.
+See docs/solution.md for limitations.

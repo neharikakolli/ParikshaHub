@@ -1,4 +1,4 @@
-﻿export function registerRecoveryRoutes(
+export function registerRecoveryRoutes(
     route: any,
     queue: any
 ) {
@@ -52,7 +52,7 @@ export function registerReadModelRoutes(
             FROM scoring.result_read_model
             WHERE version=$1
             AND candidate_id=$2
-            AND release_at <= NOW()
+            AND release_at <= public.exam_now()
         `, [r.params.version,r.user.id]);
         if (!result.rowCount) {
             throw Error('Result not available');

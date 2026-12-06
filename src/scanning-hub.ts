@@ -1,4 +1,6 @@
-﻿export function registerScanningHub(route: any) {
+import {generateOMR} from './omr-image.js';
+import QRCode from 'qrcode';
+export function registerScanningHub(route: any) {
     route('post', '/hub/upload', async (r: any) => {
         const {
             id,
@@ -28,7 +30,8 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        Authorization: r.headers.authorization
+                        Authorization: r.headers.authorization,
+                        'X-Correlation-ID': r.correlationId || r.headers['x-correlation-id'] || globalThis.crypto.randomUUID()
                     },
                     body: JSON.stringify(body)
                 }
@@ -38,7 +41,9 @@
             }
             return response.json();
         }
-        for (let i = 0; i < parts.length; i++) {
+                const image = r.body.image ||
+            generateOMR(id,shift,answers);
+        await send('/upload/image',{id,image});for (let i = 0; i < parts.length; i++) {
             await send('/upload/part', {
                 id,
                 part: i,

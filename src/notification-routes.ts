@@ -8,7 +8,7 @@ export function registerNotificationRoutes(
 ) {
     if (role === 'simulator') {
         const smsWindow: number[] = [];
-        const receiptDelay = new Map<string, number>();
+
         route('post', '/notify/send', async (r: any) => {
             const { id, channel } = r.body;
             if (!id || !['sms','whatsapp','department'].includes(channel)) {
@@ -32,29 +32,29 @@ export function registerNotificationRoutes(
                 smsWindow.push(now);
             }
             if (channel === 'whatsapp') {
-                receiptDelay.set(id, Date.now() + 3000);
+
             }
             const delivered =
                 channel !== 'sms' ||
                 parseInt(hash(id).slice(0,8),16) % 100 >= 2;
             await q(`
                 INSERT INTO simulator.deliveries
-                (id,channel,delivered)
-                VALUES($1,$2,$3)
+                (id,channel,delivered,available_at)
+                VALUES($1,$2,$3,$4)
                 ON CONFLICT(id) DO NOTHING
-            `, [id,channel,delivered]);
+            `, [id,channel,delivered,new Date(Date.now() + (channel === 'whatsapp' ? 3000 : 0))]);
             return { accepted: true };
         });
         route('post', '/notify/status', async (r: any) => {
             const result = await q(`
-                SELECT delivered
+                SELECT delivered, available_at
                 FROM simulator.deliveries
                 WHERE id=$1
             `, [r.body.id]);
             return {
                 delivered: (result.rows[0]?.delivered ?? false) &&
-                    Date.now() >= (receiptDelay.get(r.body.id) ?? 0),
-                pending: Date.now() < (receiptDelay.get(r.body.id) ?? 0)
+                    Date.now() >= new Date(result.rows[0]?.available_at ?? 0).getTime(),
+                pending: Date.now() < new Date(result.rows[0]?.available_at ?? 0).getTime()
             };
         });
         route('post', '/notify/department', async (r: any) => {
@@ -67,8 +67,8 @@ export function registerNotificationRoutes(
             }
             await q(`
                 INSERT INTO simulator.deliveries
-                (id,channel,delivered)
-                VALUES($1,'department',true)
+                (id,channel,delivered,available_at)
+                VALUES($1,'department',true,now())
                 ON CONFLICT(id) DO NOTHING
             `, [r.body.id]);
             return { accepted: true };
@@ -79,7 +79,7 @@ export function registerNotificationRoutes(
             const { version } = r.body;
             const result = await q(`
                 SELECT data FROM scoring.publications
-                WHERE version=$1 AND release_at <= NOW()
+                WHERE version=$1 AND release_at <= public.exam_now()
             `, [version]);
             if (!result.rowCount) {
                 throw Error('Published result required');
@@ -110,7 +110,7 @@ export function registerNotificationRoutes(
             const result = await q(`
                 SELECT version,reason,release_at
                 FROM scoring.publications
-                WHERE version=$1 AND release_at <= NOW()
+                WHERE version=$1 AND release_at <= public.exam_now()
             `, [version]);
             if (!result.rowCount) {
                 throw Error('Published result required');
@@ -166,6 +166,8 @@ export function registerNotificationRoutes(
                 deliveries
             };
         });
+        }
+    if (role === 'notifications') {
         let departmentRunning = false;
         setInterval(async () => {
             if (departmentRunning) return;
@@ -174,7 +176,7 @@ export function registerNotificationRoutes(
                 const publications = (await q(`
                     SELECT version,reason,release_at
                     FROM scoring.publications
-                    WHERE release_at <= NOW()
+                    WHERE release_at <= public.exam_now()
                 `)).rows;
                 for (const publication of publications) {
                     for (let i=1; i<=40; i++) {

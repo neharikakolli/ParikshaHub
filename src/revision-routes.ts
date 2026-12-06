@@ -19,7 +19,7 @@ export function registerRevisionRoutes(route: any, q: any) {
         const result = await q(`
             SELECT p.version, p.data, p.reason, a.revision
             FROM scoring.publications p LEFT JOIN scoring.publication_audit a ON a.version=p.version
-            WHERE p.version IN ($1,$2) AND release_at <= NOW()
+            WHERE p.version IN ($1,$2) AND release_at <= public.exam_now()
         `, [oldVersion, newVersion]);
         const oldPublication = result.rows.find(
             (x: any) => x.version === oldVersion

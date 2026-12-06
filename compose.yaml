@@ -1,4 +1,4 @@
-﻿x-app: &app
+x-app: &app
   build: .
   environment: &env
     DATABASE_URL: postgres://demo:demo@db:5432/exam
@@ -123,6 +123,31 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  allocation-worker:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: allocation-worker
+    restart: unless-stopped
+  scanning-worker:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: scanning-worker
+    restart: unless-stopped
+  notifications:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: notifications
+    restart: unless-stopped
+  domain-events:
+    <<: *app
+    environment:
+      <<: *env
+      ROLE: domain-events
+    command: ["npx", "tsx", "src/domain-events.ts"]
+    restart: unless-stopped
 volumes:
   pg: {}
   redis: {}

@@ -92,6 +92,48 @@
                         "when":  1796560189463,
                         "tag":  "0012_publication_audit",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  13,
+                        "version":  "7",
+                        "when":  1796564593187,
+                        "tag":  "0013_sheet_images",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  14,
+                        "version":  "7",
+                        "when":  1796565519529,
+                        "tag":  "0014_service_roles",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  15,
+                        "version":  "7",
+                        "when":  1796565662709,
+                        "tag":  "0015_domain_outbox",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  16,
+                        "version":  "7",
+                        "when":  1796565834801,
+                        "tag":  "0016_republication",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  17,
+                        "version":  "7",
+                        "when":  1796566385018,
+                        "tag":  "0017_versions_clock",
+                        "breakpoints":  true
+                    },
+                    {
+                        "idx":  18,
+                        "version":  "7",
+                        "when":  1796568309340,
+                        "tag":  "0018_notification_receipts",
+                        "breakpoints":  true
                     }
                 ]
 }

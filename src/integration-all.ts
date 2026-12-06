@@ -366,11 +366,20 @@ await check(13,'Notification simulator idempotency and SMS drops',async()=>{
             await api(3,'/notify/send',{
                 id:id+'-wa',channel:'whatsapp'
             },internal);
-            const fallback=await api(
-                3,'/notify/status',
-                {id:id+'-wa'},internal
+            let fallback:any={delivered:false};
+            for(let attempt=0;attempt<8;attempt++){
+                await sleep(500);
+                fallback=await api(
+                    3,'/notify/status',
+                    {id:id+'-wa'},internal
+                );
+                if(fallback.delivered) break;
+            }
+            assert.equal(
+                fallback.delivered,
+                true,
+                'WhatsApp fallback receipt not delivered'
             );
-            assert.equal(fallback.delivered,true);
         }
     }
     console.log('Simulated SMS drops:',dropped);

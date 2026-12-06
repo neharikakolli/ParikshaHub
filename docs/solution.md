@@ -142,3 +142,39 @@ AI assistance was used for implementation suggestions,
 debugging, test scripts and documentation. Verification was
 performed by executing the application and tests locally.
 Reported measurements are observed outputs, not estimates.
+## Final assessment status
+| Scenario | Latest verification |
+|---|---|
+| 1 - Delayed payment | PASS |
+| 2 - Allocation | Previously passed |
+| 3 - Centre cancellation | PASS |
+| 4 - Card worker recovery | Previously passed |
+| 5 - Photo update | PASS |
+| 6 - Concurrent downloads | PASS |
+| 7 - Resumable uploads | Previously passed |
+| 8 - Manual review | PASS |
+| 9 - Objections and refunds | PASS |
+| 10 - Revised answer key | Previously passed |
+| 11 - Scoring worker recovery | Previously passed |
+| 12 - Scheduled results | PASS |
+| 13 - Notification fallback | FAIL in latest integration |
+| 14 - Normalization correction | Previously passed |
+| 15 - Attendance ordering | PASS |
+| 16 - Corrupt sheet isolation | PASS |
+| 17 - Event compatibility | PASS |
+| 18 - Merit reconstruction | PASS |
+## Known limitations
+- Verification was performed at reduced scale.
+- Scenario 13 requires further debugging.
+- Database isolation is partial.
+- Full end-to-end distributed tracing is incomplete.
+- Synthetic answer images are not production OCR.
+- Fresh-clone verification remains pending.
+- Historical passing tests were conducted across multiple runs.
+- Complete production-scale guarantees are not claimed.
+## AI assistance
+AI was used for implementation assistance, debugging,
+test generation and documentation. Outputs were checked
+using local execution, database queries, Docker logs,
+unit tests and integration tests. Remaining failures
+are disclosed rather than marked as passing.

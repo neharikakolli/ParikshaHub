@@ -1,3 +1,10 @@
+import {registerClockRoutes} from './system-clock.js';
+import {registerCardRebuild} from './card-rebuild.js';
+import { registerPublicationConsumer } from './publication-consumer.js';
+import { registerQueuedWorker } from './queued-workers.js';
+import { registerSelectionRoutes } from './selection-routes.js';
+import { registerImageProvenance } from './image-provenance.js';
+import { registerNormalizationCorrection } from './normalization-correction.js';
 import { registerRecoveryRoutes, registerReadModelRoutes } from './recovery-routes.js';
 import { decodeScoreEvent, registerEventRoutes } from './event-routes.js';
 import { registerAttendanceRoutes } from './attendance-routes.js';
@@ -103,6 +110,7 @@ app.use((req, res, next) => {
         ? supplied
         : globalThis.crypto.randomUUID();
     res.setHeader('X-Correlation-ID', correlationId);
+    (req as any).correlationId = correlationId;
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -151,7 +159,7 @@ if (
 
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'content-type,authorization'
+    'content-type,authorization,x-correlation-id'
   );
 
   if (req.method === 'OPTIONS') {
@@ -302,6 +310,7 @@ const route = (
 
 if (role === 'application') {
 registerPaymentRoutes(route, q);
+registerClockRoutes(route,pool);
 
   app.post('/auth/register', async (req, res) => {
     try {
@@ -460,8 +469,9 @@ registerPaymentRoutes(route, q);
 
 if (role === 'allocation') {
 registerRecoveryRoutes(route, cards);
+registerCardRebuild(route,pool);
   registerCardVerification(app, q);
-  registerAllocationRoutes(route, pool);
+  registerQueuedWorker(route, (r:any)=>registerAllocationRoutes(r,pool), 'allocation-jobs', false);
 registerPhotoRoutes(route, pool);
 
   route('get', '/me/card-status', async (r:any) => {
@@ -614,6 +624,8 @@ registerNotificationRoutes(route, q, role);
 registerRevisionRoutes(route, q);
 registerObjectionRoutes(route, pool);
 registerReviewRoutes(route, pool, put, hash);
+registerImageProvenance(route,pool,put);
+registerSelectionRoutes(route,pool);
 
   // UPLOAD ANSWER SHEET PART
 
@@ -794,7 +806,8 @@ registerReviewRoutes(route, pool, put, hash);
 
   // PUBLISH RESULTS - ADMIN ONLY
 
-  route('post', '/publish', async (req: any) => {
+  registerNormalizationCorrection(route,pool);
+route('post', '/publish', async (req: any) => {
 const pendingReviews = await q(
     "SELECT COUNT(*) AS count FROM scoring.manual_review WHERE status='pending'"
 );
@@ -860,7 +873,7 @@ if (Number(pendingReviews.rows[0].count) > 0) {
       }
       const results = rankResults(normalize(rows));
 const releaseAt = new Date(
-    req.body.releaseAt ?? Date.now()
+    req.body.releaseAt ?? (await client.query('SELECT public.exam_now() AS now')).rows[0].now
 );
 if (!Number.isFinite(releaseAt.getTime())) {
     throw Error('Invalid publication date');
@@ -1018,7 +1031,7 @@ await client.query(`
 
       const result = await q(`
         SELECT * FROM scoring.publications
-        WHERE version=$1 AND release_at <= NOW()
+        WHERE version=$1 AND release_at <= public.exam_now()
       `, [req.params.version]);
 
       if (!result.rowCount) {
@@ -1060,7 +1073,21 @@ if (
 
     try {
 
-      const rows = (
+      const OUTBOX_MAX_PENDING=Number(
+    process.env.OUTBOX_MAX_PENDING || 10000
+);
+const backlog=await queue.getJobCounts(
+    'waiting','active','delayed','prioritized'
+);
+const pending=Object.values(backlog)
+    .reduce((sum,n)=>sum+Number(n),0);
+if(pending>=OUTBOX_MAX_PENDING){
+    console.warn(JSON.stringify({
+        event:'BackpressureActivated',
+        role,pending
+    }));
+    return;
+}const rows = (
         await q(`
           SELECT * FROM ${role}.outbox
           WHERE NOT sent ORDER BY COALESCE((payload->>'priority')::int,10) LIMIT 100
@@ -1248,7 +1275,7 @@ if (role === 'simulator') {
 registerNotificationRoutes(route, q, role);
 
   registerGatewayRoutes(route, q);
-registerScanningHub(route);
+registerQueuedWorker(route, registerScanningHub, 'scanning-jobs', false);
 
 route('post', '/sms', async () => ({
     accepted: true
@@ -1268,3 +1295,24 @@ route('post', '/sms', async () => ({
 app.listen(3000, () => {
   console.log(`${role} ready`);
 });
+
+if (role === 'allocation-worker') {
+    registerQueuedWorker(
+        route,
+        (r:any)=>registerAllocationRoutes(r,pool),
+        'allocation-jobs',
+        true
+    );
+}
+if (role === 'scanning-worker') {
+    registerQueuedWorker(
+        route,
+        registerScanningHub,
+        'scanning-jobs',
+        true
+    );
+}
+if (role === 'notifications') {
+    registerPublicationConsumer(pool);
+    registerNotificationRoutes(route,q,role);
+}

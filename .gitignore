@@ -22,3 +22,9 @@ Final-Test-Results*.txt
 !.env.example
 node_modules/
 *.log
+# Local diagnostic exports
+Remaining-Scenarios.txt
+scenario13-error.txt
+Remaining-Code.txt
+ParikshaHub-Latest-Code.txt
+Final-Test-Results.txt

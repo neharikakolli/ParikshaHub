@@ -36,3 +36,9 @@ Mandatory scenario runner: 5/5 passed.
 Earlier worker interruption experiment: 20/20 cards completed.
 ## Limitations
 Dedicated dead-letter queues, complete domain event isolation, durable department retries and full event replay remain incomplete.
+## Current event implementation limitations
+Legacy and version 2 event compatibility has been tested.
+Domain outbox dispatch and consumer deduplication are
+implemented. Complete cross-service event orchestration,
+distributed tracing and production delivery guarantees
+remain incomplete.
