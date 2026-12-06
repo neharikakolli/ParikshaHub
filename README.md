@@ -112,7 +112,7 @@ This project is a functional prototype. Payment processing is simulated, allocat
 
 ## Deployment
 
-Not deployed. Local execution is permitted by the updated assessment instructions. Walkthrough video link pending.
+Not deployed. Local execution is permitted by the updated assessment instructions. [Watch the walkthrough video (2:32)](https://drive.google.com/file/d/15De4MI7XoPSoBdtlh-7QhUR6WGzqv8aV/view?usp=sharing)
 
 ## Latest Verification - 6 December 2026
 - Mandatory scenarios: 5/5 passed.
